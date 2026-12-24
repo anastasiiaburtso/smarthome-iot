@@ -9,9 +9,11 @@ from ..database import get_db
 from ..deps import get_accessible_home, get_current_user, get_device_for_user, get_owned_home
 from ..models import (Device, DevicePermission, DeviceTelemetry, DeviceType, EventLog, Room,
                       Scenario, ScenarioAction, User)
-from ..schemas import CommandIn, DeviceCreate, DeviceOut, DeviceTypeOut, DeviceUpdate, TelemetryPoint
+from ..schemas import (CommandIn, DeviceCreate, DeviceOut, DeviceTypeOut, DeviceUpdate, SimulateOut,
+                       TelemetryPoint)
 from ..services.devices import allowed_actions, apply_action, initial_state, latest_telemetry, write_telemetry
-from ..services.events import log_event
+from ..services.events import event_out, log_event
+from ..services.simulator import trigger_sensor
 
 router = APIRouter(tags=["Пристрої"])
 
@@ -122,15 +124,16 @@ def send_command(device_id: int, data: CommandIn,
     device, can_control = get_device_for_user(db, device_id, user, need_control=True)
     description = f"«{device.name}»: {data.action}"
     if data.action == "встановити значення" and data.value is not None:
-        description += f" {data.value:g} {device.type.value_unit}"
+        description += f" {data.value:g} {device.type.value_unit or ''}".rstrip()
     try:
         apply_action(db, device, data.action, data.value)
     except ValueError as error:
         # Невдала команда теж потрапляє в журнал (результат «помилка»)
+        db.rollback()
         log_event(db, device.home_id, "команда", description, result="помилка",
                   device_id=device_id, user_id=user.user_id)
         db.commit()
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(error))
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error))
     log_event(db, device.home_id, "команда", description, device_id=device_id, user_id=user.user_id)
     db.commit()
     return device_out(db, device, can_control)
@@ -146,3 +149,16 @@ def get_telemetry(device_id: int, hours: int = Query(24, ge=1, le=24 * 31),
         .where(DeviceTelemetry.device_id == device_id, DeviceTelemetry.recorded_at >= since)
         .order_by(DeviceTelemetry.recorded_at)
     ).all()
+
+
+@router.post("/api/devices/{device_id}/simulate", response_model=SimulateOut)
+def simulate_event(device_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Кнопка «Симулювати подію» для датчиків (лише власник)."""
+    device, _ = get_device_for_user(db, device_id, user)
+    owner_only(user)
+    try:
+        incident, event = trigger_sensor(db, device)
+    except ValueError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error))
+    db.commit()
+    return SimulateOut(incident=incident, event=event_out(event))

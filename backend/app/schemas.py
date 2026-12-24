@@ -4,6 +4,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
+# ---------- Авторизація ----------
+
 # Дані форми реєстрації власника. Pydantic автоматично перевіряє формат
 class RegisterIn(BaseModel):
     email: EmailStr
@@ -139,3 +141,99 @@ class TelemetryPoint(BaseModel):
     value: float | None
     power_w: float | None
     energy_kwh: float | None
+
+
+# ---------- Журнал ----------
+
+class EventOut(BaseModel):
+    event_id: int
+    event_type: str
+    occurred_at: datetime
+    description: str
+    result: str
+    notification_status: str | None
+    alarm_status: str | None
+    device_id: int | None
+    device_name: str | None
+    user_name: str | None
+
+
+class SimulateOut(BaseModel):
+    incident: bool  # чи стала подія тривогою
+    event: EventOut
+
+
+# ---------- Енергоспоживання ----------
+
+class DayEnergy(BaseModel):
+    date: str
+    kwh: float
+    cost_uah: float
+
+
+class DeviceEnergy(BaseModel):
+    device_id: int
+    name: str
+    room_name: str
+    kwh: float
+    cost_uah: float
+    share_pct: float
+
+
+class RoomEnergy(BaseModel):
+    room_name: str
+    kwh: float
+    share_pct: float
+
+
+class EnergyReport(BaseModel):
+    date_from: datetime
+    date_to: datetime
+    tariff_uah_kwh: float
+    total_kwh: float
+    cost_uah: float
+    avg_daily_kwh: float
+    max_day: DayEnergy | None
+    min_day: DayEnergy | None
+    by_day: list[DayEnergy]
+    by_device: list[DeviceEnergy]
+    by_room: list[RoomEnergy]
+
+
+class DeviceStats(BaseModel):
+    hours: int
+    samples: int
+    energy_kwh: float
+    min_value: float | None
+    max_value: float | None
+    avg_value: float | None
+    min_power_w: float | None
+    max_power_w: float | None
+    avg_power_w: float | None
+
+
+# ---------- Адміністрування ----------
+
+class AdminUserOut(UserOut):
+    created_at: datetime
+    homes_count: int
+
+
+class UserActiveIn(BaseModel):
+    is_active: bool
+
+
+class DeviceTypeIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    category: Literal["датчик", "виконавчий"]
+    nominal_power_w: float = Field(ge=0, le=10000)
+    value_unit: str | None = Field(default=None, max_length=10)
+
+
+class PlatformStats(BaseModel):
+    users_total: int
+    users_by_role: dict[str, int]
+    homes: int
+    devices: int
+    events_24h: int
+    incidents_24h: int

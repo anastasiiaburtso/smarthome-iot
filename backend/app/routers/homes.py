@@ -75,9 +75,9 @@ def delete_home(home_id: int, user: User = Depends(get_current_user), db: Sessio
 
     # Видаляємо залежні записи, бо зовнішні ключі не дозволять видалити будинок
     db.execute(delete(EventLog).where(EventLog.home_id == home_id))
-    for scenario in db.scalars(select(Scenario).where(Scenario.home_id == home_id)):
+    for scenario in db.scalars(select(Scenario).where(Scenario.home_id == home_id)).all():
         db.delete(scenario)
-    for room in home.rooms:
+    for room in list(home.rooms):
         db.delete(room)
     db.delete(home)
     db.commit()

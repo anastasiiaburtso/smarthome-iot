@@ -1,19 +1,15 @@
+from datetime import datetime
+
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from datetime import datetime
-
-from sqlalchemy import select
-
 from .constants import ROLE_FAMILY, ROLE_GUEST, ROLE_OWNER
-from .models import FamilyMember, Guest, Home
-
 from .database import get_db
-from .models import User
+from .models import Device, DevicePermission, FamilyMember, Guest, Home, User
 from .security import decode_token
-from .models import Device, DevicePermission, FamilyMember, Guest, Home
 
 # Каже FastAPI: токен береться із заголовка Authorization: Bearer <токен>
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")

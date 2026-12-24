@@ -1,21 +1,39 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-from . import models  # імпорт потрібен, щоб Base «побачив» усі таблиці
+from . import models  # noqa: F401 — реєструє таблиці в Base
 from .database import Base, engine
-from .routers import auth, homes, rooms
-from .routers import auth, devices, homes, rooms
+from .routers import admin, auth, devices, energy, events, homes, rooms
+from .services.simulator import run_simulator
 
 
-# lifespan: код до yield виконується при старті сервера, після yield — при зупинці
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)  # створює таблиці, яких ще немає
+    Base.metadata.create_all(bind=engine)
+    stop = asyncio.Event()
+    task = asyncio.create_task(run_simulator(stop))  # симулятор стартує разом із сервером
     yield
+    stop.set()
+    await task
 
 
-app = FastAPI(title="SmartHome IoT MS", lifespan=lifespan)
+app = FastAPI(
+    title="SmartHome IoT MS",
+    lifespan=lifespan,
+    swagger_ui_parameters={"persistAuthorization": True},  # Swagger не забуває токен
+)
+
+# CORS: дозволяємо фронтенду (Vite, порт 5173) звертатися до API
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/")
@@ -23,8 +41,6 @@ def root():
     return {"status": "ok", "message": "SmartHome API працює"}
 
 
-app.include_router(auth.router)
-app.include_router(auth.router)
-app.include_router(homes.router)
-app.include_router(rooms.router)
-app.include_router(devices.router)
+# Кожен роутер підключається рівно один раз
+for module in (auth, homes, rooms, devices, events, energy, admin):
+    app.include_router(module.router)

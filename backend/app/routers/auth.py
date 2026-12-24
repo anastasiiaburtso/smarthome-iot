@@ -3,6 +3,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..constants import ROLE_OWNER
 from ..database import get_db
 from ..deps import get_current_user
 from ..models import Owner, User
@@ -24,7 +25,7 @@ def register(data: RegisterIn, db: Session = Depends(get_db)):
         password_hash=hash_password(data.password),
         first_name=data.first_name,
         last_name=data.last_name,
-        role="власник",
+        role=ROLE_OWNER,
     )
     user.owner = Owner(phone=data.phone, pin_code_hash=hash_password(data.pin))
     db.add(user)

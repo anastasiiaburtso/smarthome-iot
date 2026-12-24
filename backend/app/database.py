@@ -10,7 +10,7 @@ DB_PATH = Path(__file__).resolve().parent.parent / "smarthome.db"
 # check_same_thread=False потрібен, бо FastAPI обробляє запити в різних потоках
 engine = create_engine(
     f"sqlite:///{DB_PATH}",
-    connect_args={"check_same_thread": False},
+    connect_args={"check_same_thread": False, "timeout": 15},
 )
 
 

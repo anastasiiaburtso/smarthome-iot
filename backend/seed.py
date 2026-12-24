@@ -74,6 +74,7 @@ def main():
     db.add_all(types.values())
 
     db.add(make_user("admin@smarthome.ua", "admin12345", "Адміністратор", "Платформи", ROLE_ADMIN))
+    db.flush()
 
     owner_user = make_user("owner@demo.ua", "demo12345", "Анастасія", "Бурцьо", ROLE_OWNER)
     owner_user.owner = Owner(phone="+380501234567", pin_code_hash=hash_password("1234"))

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, time
 
 from sqlalchemy import (
     Boolean, DateTime, Enum, Float, ForeignKey, Integer,
@@ -41,7 +41,7 @@ class Owner(Base):
     phone: Mapped[str] = mapped_column(String(20))
     backup_email: Mapped[str | None] = mapped_column(String(100))
     two_factor_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    pin_code_hash: Mapped[str] = mapped_column(String(255))  # PIN для замків і режиму «Охорона»
+    pin_code_hash: Mapped[str] = mapped_column(String(255))  # PIN для режиму «Охорона»
 
     user: Mapped["User"] = relationship(back_populates="owner")
     homes: Mapped[list["Home"]] = relationship(back_populates="owner")
@@ -158,7 +158,7 @@ class DeviceTelemetry(Base):  # показання; PK = (device_id, recorded_at
     state: Mapped[str] = mapped_column(String(30))         # «увімкнено», «замкнено», «спрацював»...
     value: Mapped[float | None] = mapped_column(Float)     # температура, яскравість...
     power_w: Mapped[float | None] = mapped_column(Float)   # миттєва потужність, Вт
-    energy_kwh: Mapped[float | None] = mapped_column(Float)
+    energy_kwh: Mapped[float | None] = mapped_column(Float)  # енергія за інтервал від попереднього показання
     is_online: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
@@ -173,7 +173,7 @@ class Scenario(Base):
     status: Mapped[str] = mapped_column(
         enum("чернетка", "активний", "вимкнений", name="scenario_status"), default="чернетка")
     trigger_type: Mapped[str] = mapped_column(enum("розклад", "подія датчика", name="trigger_type"))
-    schedule_time: Mapped[datetime | None] = mapped_column(Time)
+    schedule_time: Mapped[time | None] = mapped_column(Time)
     schedule_repeat: Mapped[str | None] = mapped_column(
         enum("щодня", "будні", "вихідні", name="schedule_repeat"))
     trigger_device_id: Mapped[int | None] = mapped_column(ForeignKey("device.device_id"))
@@ -214,3 +214,7 @@ class EventLog(Base):
         enum("доставлено", "не доставлено", name="notification_status"))
     alarm_status: Mapped[str | None] = mapped_column(
         enum("прийнято", "не прийнято", name="alarm_status"))
+
+    # Зручний доступ до пов'язаних об'єктів (стовпців не додає)
+    device: Mapped["Device | None"] = relationship()
+    user: Mapped["User | None"] = relationship()

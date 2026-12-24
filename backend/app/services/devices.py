@@ -64,7 +64,7 @@ def write_telemetry(db, device: Device, state: str, value: float | None,
     prev = latest_telemetry(db, device.device_id)
     energy = 0.0
     if prev is not None:
-        dt_hours = (when - prev.recorded_at).total_seconds() / 3600
+        dt_hours = max((when - prev.recorded_at).total_seconds(), 0) / 3600
         energy = (prev.power_w or 0) * dt_hours / 1000
     if power_w is None:
         power_w = calc_power(device.type, state, value)
