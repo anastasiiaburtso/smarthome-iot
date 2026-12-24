@@ -1,0 +1,151 @@
+"""Заповнення БД демо-даними. УВАГА: видаляє всі наявні дані!
+Запуск з папки backend:  python seed.py
+"""
+import random
+from datetime import datetime, timedelta
+
+from app.constants import ROLE_ADMIN, ROLE_FAMILY, ROLE_OWNER
+from app.database import Base, SessionLocal, engine
+from app.models import (Device, DevicePermission, DeviceTelemetry, DeviceType, EventLog,
+                        FamilyMember, Home, Owner, Room, User)
+from app.security import hash_password
+from app.services.devices import calc_power, initial_state
+
+random.seed(42)  # однакові дані при кожному запуску
+DAYS = 30
+
+# Каталог типів: назва, категорія, номінальна потужність (Вт), одиниця значення
+TYPES = [
+    ("освітлення", "виконавчий", 12, "%"),
+    ("термостат", "виконавчий", 1500, "°C"),
+    ("замок", "виконавчий", 3, None),
+    ("камера", "виконавчий", 5, None),
+    ("розумна розетка", "виконавчий", 2000, None),
+    ("датчик диму", "датчик", 0.5, None),
+    ("датчик чадного газу", "датчик", 0.5, None),
+    ("датчик витоку води", "датчик", 0.5, None),
+    ("датчик руху", "датчик", 0.5, None),
+    ("датчик відкриття", "датчик", 0.5, None),
+]
+
+
+def make_user(login, password, first, last, role):
+    return User(login=login, password_hash=hash_password(password),
+                first_name=first, last_name=last, role=role)
+
+
+def history(device: Device, now: datetime) -> list[DeviceTelemetry]:
+    """Погодинні показання за DAYS днів — для графіків та енергоаналітики."""
+    t = device.type
+    rows, prev_power = [], None
+    ts = (now - timedelta(days=DAYS)).replace(minute=0, second=0, microsecond=0)
+    while ts < now:
+        h = ts.hour
+        state, value = initial_state(t)
+        power = None
+        if t.name == "освітлення":
+            if (7 <= h <= 8 or 18 <= h <= 23) and random.random() < 0.8:
+                state, value = "увімкнено", float(random.choice([60, 80, 100]))
+        elif t.name == "термостат":
+            if (h <= 7 or h >= 17) and random.random() < 0.9:
+                state, value = "увімкнено", float(random.choice([20, 21, 22]))
+                power = round(t.nominal_power_w * random.uniform(0.3, 0.7), 1)  # нагрів циклами
+        elif t.name == "розумна розетка":
+            if h in (6, 7, 20, 21) and random.random() < 0.85:
+                state = "увімкнено"
+        elif t.name == "камера":
+            state = "увімкнено"
+        if power is None:
+            power = calc_power(t, state, value)
+        energy = (prev_power or 0) * 1 / 1000  # E = P · Δt, Δt = 1 год
+        rows.append(DeviceTelemetry(device_id=device.device_id, recorded_at=ts, state=state,
+                                    value=value, power_w=power, energy_kwh=round(energy, 5)))
+        prev_power = power
+        ts += timedelta(hours=1)
+    return rows
+
+
+def main():
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+
+    types = {n: DeviceType(name=n, category=c, nominal_power_w=p, value_unit=u) for n, c, p, u in TYPES}
+    db.add_all(types.values())
+
+    db.add(make_user("admin@smarthome.ua", "admin12345", "Адміністратор", "Платформи", ROLE_ADMIN))
+
+    owner_user = make_user("owner@demo.ua", "demo12345", "Анастасія", "Бурцьо", ROLE_OWNER)
+    owner_user.owner = Owner(phone="+380501234567", pin_code_hash=hash_password("1234"))
+    db.add(owner_user)
+    db.flush()
+
+    flat = Home(owner=owner_user.owner, name="Квартира", address="Львів, вул. Наукова, 7")
+    r = {n: Room(name=n) for n in ["Вітальня", "Кухня", "Спальня", "Ванна", "Передпокій"]}
+    flat.rooms.extend(r.values())
+    dacha = Home(owner=owner_user.owner, name="Дача", address="смт Брюховичі, вул. Лісова, 3")
+    dr = {n: Room(name=n) for n in ["Вітальня", "Веранда"]}
+    dacha.rooms.extend(dr.values())
+    db.add_all([flat, dacha])
+    db.flush()
+
+    devices = []
+
+    def add(home, room, tname, name, ext, manuf, proto):
+        d = Device(home=home, room=room, type=types[tname], name=name,
+                   external_id=ext, manufacturer=manuf, protocol=proto)
+        db.add(d)
+        devices.append(d)
+        return d
+
+    lamp = add(flat, r["Вітальня"], "освітлення", "Люстра", "HUE-LR-001", "Philips Hue", "Zigbee")
+    thermo = add(flat, r["Вітальня"], "термостат", "Термостат", "TADO-LR-001", "tado°", "Wi-Fi")
+    motion = add(flat, r["Вітальня"], "датчик руху", "Датчик руху", "AQ-MOT-001", "Aqara", "Zigbee")
+    add(flat, r["Вітальня"], "датчик диму", "Датчик диму", "XM-SMK-001", "Xiaomi", "Zigbee")
+    kitchen_light = add(flat, r["Кухня"], "освітлення", "Світло на кухні", "HUE-KT-001", "Philips Hue", "Zigbee")
+    add(flat, r["Кухня"], "розумна розетка", "Розетка (бойлер)", "TPL-PLG-001", "TP-Link", "Wi-Fi")
+    add(flat, r["Кухня"], "датчик чадного газу", "Датчик CO", "XM-CO-001", "Xiaomi", "Zigbee")
+    night = add(flat, r["Спальня"], "освітлення", "Нічник", "YL-BR-001", "Yeelight", "Wi-Fi")
+    add(flat, r["Ванна"], "датчик витоку води", "Датчик протікання", "AQ-WTR-001", "Aqara", "Zigbee")
+    add(flat, r["Передпокій"], "замок", "Вхідний замок", "YALE-LCK-001", "Yale", "Z-Wave")
+    add(flat, r["Передпокій"], "датчик відкриття", "Датчик дверей", "AQ-DOR-001", "Aqara", "Zigbee")
+    add(flat, r["Передпокій"], "камера", "Камера біля входу", "EZ-CAM-001", "EZVIZ", "Wi-Fi")
+    add(dacha, dr["Вітальня"], "термостат", "Термостат дачі", "TADO-DC-001", "tado°", "Wi-Fi")
+    add(dacha, dr["Вітальня"], "освітлення", "Світло дачі", "HUE-DC-001", "Philips Hue", "Zigbee")
+    add(dacha, dr["Веранда"], "освітлення", "Світло на веранді", "HUE-DC-002", "Philips Hue", "Zigbee")
+    db.flush()
+
+    now = datetime.now()
+    for d in devices:
+        db.add_all(history(d, now))
+
+    # Член сім'ї: світло — керування, термостат — лише перегляд
+    family = make_user("family@demo.ua", "demo12345", "Марко", "Бурцьо", ROLE_FAMILY)
+    db.add(family)
+    db.flush()
+    db.add(FamilyMember(user_id=family.user_id, home_id=flat.home_id, relation="брат"))
+    for d in (lamp, kitchen_light, night):
+        db.add(DevicePermission(user_id=family.user_id, device_id=d.device_id, can_view=True, can_control=True))
+    db.add(DevicePermission(user_id=family.user_id, device_id=thermo.device_id, can_view=True, can_control=False))
+
+    db.add_all([
+        EventLog(home_id=flat.home_id, user_id=owner_user.user_id, event_type="зміна доступу",
+                 occurred_at=now - timedelta(days=10), result="успіх",
+                 description="Надано доступ члену сім’ї: Марко Бурцьо"),
+        EventLog(home_id=flat.home_id, device_id=motion.device_id, event_type="інцидент",
+                 occurred_at=now - timedelta(days=2), result="успіх", notification_status="доставлено",
+                 description="Спрацював датчик руху у вітальні (режим «Немає вдома»)"),
+        EventLog(home_id=flat.home_id, device_id=lamp.device_id, user_id=owner_user.user_id,
+                 event_type="команда", occurred_at=now - timedelta(hours=5), result="успіх",
+                 description="«Люстра»: увімкнути"),
+    ])
+    db.commit()
+    db.close()
+    print("Готово. Облікові записи:")
+    print("  адмін:      admin@smarthome.ua / admin12345")
+    print("  власник:    owner@demo.ua / demo12345 (PIN 1234)")
+    print("  член сім’ї: family@demo.ua / demo12345")
+
+
+if __name__ == "__main__":
+    main()
