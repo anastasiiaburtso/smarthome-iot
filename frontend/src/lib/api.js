@@ -2,7 +2,9 @@
 
 // Адреса бекенду: локально — 127.0.0.1:8000, на хостингу — зі змінної VITE_API_URL під час збирання
 const RAW_API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-export const API_URL = RAW_API_URL.startsWith("http") ? RAW_API_URL : `https://${RAW_API_URL}`;
+// Render передає внутрішнє ім'я сервісу (напр. smarthome-api-a2i9) — доповнюємо до публічної адреси
+const API_HOST = RAW_API_URL.includes(".") ? RAW_API_URL : `${RAW_API_URL}.onrender.com`;
+export const API_URL = RAW_API_URL.startsWith("http") ? RAW_API_URL : `https://${API_HOST}`;
 const TOKEN_KEY = "smarthome_token";
 
 // Токен JWT зберігаємо в localStorage, щоб вхід не зникав після оновлення сторінки
