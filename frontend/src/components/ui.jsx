@@ -4,8 +4,8 @@ import { AlertCircle, Loader2, X } from "lucide-react";
 // Базові елементи інтерфейсу, які повторно використовуються на всіх сторінках
 
 const BUTTON_VARIANTS = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 shadow-sm",
-  secondary: "bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 shadow-sm",
+  primary: "bg-brand-600 text-white hover:bg-brand-500 shadow-sm shadow-brand-600/20",
+  secondary: "bg-surface text-slate-700 border border-slate-300 hover:bg-slate-50 shadow-sm",
   ghost: "text-slate-600 hover:bg-slate-100",
   danger: "bg-rose-600 text-white hover:bg-rose-700 shadow-sm",
   "danger-ghost": "text-rose-600 hover:bg-rose-50",
@@ -20,7 +20,7 @@ const BUTTON_SIZES = {
 export function Button({ variant = "primary", size = "md", loading = false, className = "", children, disabled, ...props }) {
   return (
     <button
-      className={`inline-flex items-center justify-center rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`}
+      className={`inline-flex items-center justify-center rounded-xl font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`}
       disabled={disabled || loading}
       {...props}
     >
@@ -32,7 +32,7 @@ export function Button({ variant = "primary", size = "md", loading = false, clas
 
 export function Card({ className = "", children, ...props }) {
   return (
-    <div className={`rounded-xl border border-slate-200 bg-white shadow-card ${className}`} {...props}>
+    <div className={`rounded-2xl border border-slate-200 bg-surface shadow-card ${className}`} {...props}>
       {children}
     </div>
   );
@@ -108,7 +108,7 @@ export function PageHeader({ title, subtitle, actions }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -134,6 +134,8 @@ export function EmptyState({ icon: Icon, title, text, action }) {
 export function Stat({ icon: Icon, label, value, hint, tone = "teal" }) {
   const tones = {
     teal: "bg-brand-50 text-brand-700",
+    brand: "bg-brand-50 text-brand-700",
+    green: "bg-emerald-50 text-emerald-700",
     amber: "bg-amber-50 text-amber-700",
     blue: "bg-sky-50 text-sky-700",
     red: "bg-rose-50 text-rose-700",
@@ -148,7 +150,7 @@ export function Stat({ icon: Icon, label, value, hint, tone = "teal" }) {
           {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
         </div>
         {Icon && (
-          <div className={`rounded-lg p-2 ${tones[tone]}`}>
+          <div className={`rounded-xl p-2 ${tones[tone]}`}>
             <Icon className="h-5 w-5" />
           </div>
         )}
@@ -170,8 +172,8 @@ export function Modal({ open, title, onClose, children, footer, size = "md" }) {
   const widths = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-2xl" };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 animate-fade-in bg-slate-900/40" onClick={onClose} />
-      <div className={`relative w-full ${widths[size]} animate-slide-in rounded-xl bg-white shadow-xl`}>
+      <div className="absolute inset-0 animate-fade-in bg-black/50" onClick={onClose} />
+      <div className={`relative w-full ${widths[size]} animate-slide-in rounded-2xl border border-slate-200 bg-surface shadow-2xl`}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
           <button onClick={onClose} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Закрити">
@@ -207,16 +209,33 @@ export function ConfirmModal({ open, title, text, confirmText = "Видалит�
 
 export function Tabs({ tabs, value, onChange }) {
   return (
-    <div className="inline-flex rounded-lg bg-slate-100 p-1">
+    <div className="inline-flex rounded-xl bg-slate-100 p-1">
       {tabs.map((t) => (
         <button
           key={t.value}
           onClick={() => onChange(t.value)}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${value === t.value ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+          className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${value === t.value ? "bg-surface text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
         >
           {t.label}
         </button>
       ))}
     </div>
+  );
+}
+
+// Перемикач «увімк./вимк.»
+export function Switch({ checked, onChange, disabled, label }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition disabled:opacity-50 ${checked ? "bg-brand-600" : "bg-slate-300"}`}
+    >
+      <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${checked ? "translate-x-5" : "translate-x-0.5"}`} />
+    </button>
   );
 }

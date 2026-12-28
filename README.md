@@ -50,6 +50,6 @@ backend/app/
 ├── schemas.py       — формати запитів/відповідей
 ├── security.py      — bcrypt, JWT
 ├── deps.py          — поточний користувач, перевірка прав
-├── routers/         — auth, homes, rooms, devices, events, energy, admin
+├── routers/         — auth, homes, rooms, devices, events, energy, access, admin
 └── services/        — devices, simulator, energy, events
 ```

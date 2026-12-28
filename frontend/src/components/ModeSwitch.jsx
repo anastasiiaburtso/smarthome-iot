@@ -50,7 +50,7 @@ export default function ModeSwitch({ disabled }) {
 
   return (
     <>
-      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-card">
+      <div className="inline-flex rounded-xl border border-slate-200 bg-surface p-1 shadow-card">
         {MODES.map(({ value, icon: Icon, active }) => (
           <button
             key={value}

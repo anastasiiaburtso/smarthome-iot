@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, ScrollText } from "lucide-react";
 import { Badge, Button, Card, EmptyState, ErrorBox, PageHeader, PageLoader } from "../components/ui.jsx";
 import { api, qs } from "../lib/api.js";
@@ -10,7 +11,8 @@ const PAGE = 25;
 // Журнал подій (FR-12) з фільтрами за типом, пристроєм і датами та посторінковим переглядом
 export default function Events() {
   const { home } = useHome();
-  const [filters, setFilters] = useState({ event_type: "", device_id: "", date_from: "", date_to: "" });
+  const [params] = useSearchParams();
+  const [filters, setFilters] = useState({ event_type: params.get("event_type") || "", device_id: "", date_from: "", date_to: "" });
   const [page, setPage] = useState(0);
   const [events, setEvents] = useState(null);
   const [devices, setDevices] = useState([]);

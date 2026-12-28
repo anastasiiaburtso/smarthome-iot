@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import models  # noqa: F401 — реєструє таблиці в Base
 from .database import Base, engine
-from .routers import admin, auth, devices, energy, events, homes, rooms
+from .routers import access, admin, auth, devices, energy, events, homes, rooms
 from .services.simulator import run_simulator
 
 
@@ -42,5 +42,5 @@ def root():
 
 
 # Кожен роутер підключається рівно один раз
-for module in (auth, homes, rooms, devices, events, energy, admin):
+for module in (auth, homes, rooms, devices, events, energy, access, admin):
     app.include_router(module.router)

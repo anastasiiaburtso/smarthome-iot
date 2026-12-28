@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Layout.jsx";
 import { Button, Card, ErrorBox, Input } from "../components/ui.jsx";
 import { homePathFor, useAuth } from "../lib/auth.jsx";
+import { ThemeToggle } from "../lib/theme.jsx";
 
 // Демо-акаунти з seed.py — для швидкого входу під час демонстрації
 const DEMO = [
@@ -13,9 +14,10 @@ const DEMO = [
 
 export function AuthShell({ title, subtitle, children, footer }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-brand-50 to-slate-50 px-4 py-10">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-brand-50 to-slate-50 px-4 py-10">
+      <ThemeToggle className="absolute right-4 top-4" />
       <Logo className="mb-6" />
-      <Card className="w-full max-w-md p-6 sm:p-8">
+      <Card className="w-full max-w-md rounded-3xl p-6 sm:p-8">
         <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
         <div className="mt-6">{children}</div>

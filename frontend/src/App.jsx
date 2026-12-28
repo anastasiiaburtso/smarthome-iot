@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "./components/Layout.jsx";
 import { PageLoader } from "./components/ui.jsx";
 import { ROLES, homePathFor, useAuth } from "./lib/auth.jsx";
+import Access from "./pages/Access.jsx";
 import Admin from "./pages/Admin.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import DeviceDetail from "./pages/DeviceDetail.jsx";
@@ -41,6 +42,7 @@ export default function App() {
         <Route path="devices/:deviceId" element={<DeviceDetail />} />
         <Route path="energy" element={<Energy />} />
         <Route path="events" element={<Events />} />
+        <Route path="access" element={<RequireAuth roles={[ROLES.OWNER]}><Access /></RequireAuth>} />
         <Route path="settings" element={<RequireAuth roles={[ROLES.OWNER]}><Settings /></RequireAuth>} />
         <Route path="new-home" element={<RequireAuth roles={[ROLES.OWNER]}><NewHome /></RequireAuth>} />
       </Route>

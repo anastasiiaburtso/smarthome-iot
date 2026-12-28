@@ -32,7 +32,7 @@ export function ToastProvider({ children }) {
           const s = STYLES[t.type] || STYLES.info;
           const Icon = s.icon;
           return (
-            <div key={t.id} className={`pointer-events-auto flex animate-slide-in items-start gap-3 rounded-xl border bg-white p-3 shadow-lg ${s.box}`}>
+            <div key={t.id} className={`pointer-events-auto flex animate-slide-in items-start gap-3 rounded-xl border bg-surface p-3 shadow-lg ${s.box}`}>
               <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${s.iconCls}`} />
               <div className="min-w-0 flex-1">
                 {t.title && <p className="text-sm font-semibold text-slate-900">{t.title}</p>}

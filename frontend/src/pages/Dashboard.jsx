@@ -1,34 +1,58 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Boxes, Gauge, Plus, Power, ShieldAlert, Zap } from "lucide-react";
-import DeviceCard from "../components/DeviceCard.jsx";
+import {
+  ArrowRight, BarChart3, Boxes, Home, Lightbulb, LightbulbOff, Lock, LogOut, Plus, ShieldAlert,
+  ShieldCheck, Thermometer, Zap,
+} from "lucide-react";
+import DeviceTile from "../components/DeviceTile.jsx";
 import ModeSwitch from "../components/ModeSwitch.jsx";
-import { Badge, Button, Card, EmptyState, ErrorBox, PageLoader, Stat } from "../components/ui.jsx";
+import { useToast } from "../components/Toast.jsx";
+import { Button, Card, EmptyState, ErrorBox, PageLoader } from "../components/ui.jsx";
 import { api } from "../lib/api.js";
 import { ROLES, useAuth } from "../lib/auth.jsx";
-import { eventTone, fmtDateTime, fmtMoney, fmtNum, fmtPower, isOn } from "../lib/format.js";
+import { fmtMoney, fmtNum, fmtPower, fmtShortDate, fmtTime, isOn } from "../lib/format.js";
 import { useHome } from "../lib/home.jsx";
 
-// Головна сторінка будинку: режим, ключові показники, пристрої за кімнатами, останні події
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 5) return "Доброї ночі";
+  if (h < 12) return "Доброго ранку";
+  if (h < 18) return "Доброго дня";
+  return "Доброго вечора";
+}
+
+// Кличний відмінок для привітання: Анастасія → Анастасіє, Оля → Олю, Олена → Олено
+function vocative(name = "") {
+  if (name.endsWith("ія")) return `${name.slice(0, -1)}є`;
+  if (name.endsWith("я")) return `${name.slice(0, -1)}ю`;
+  if (name.endsWith("а")) return `${name.slice(0, -1)}о`;
+  return name;
+}
+
+const EVENT_DOT = { "інцидент": "bg-rose-500", "команда": "bg-brand-500", "зміна доступу": "bg-amber-500", "виконання сценарію": "bg-emerald-500" };
+
+// Головна сторінка будинку: стан, швидке керування, кімнати, плитки пристроїв, енергія, події
 export default function Dashboard() {
   const { user } = useAuth();
-  const { home } = useHome();
+  const { home, updateHome } = useHome();
+  const toast = useToast();
   const [devices, setDevices] = useState(null);
   const [energy, setEnergy] = useState(null);
   const [events, setEvents] = useState([]);
+  const [room, setRoom] = useState(null);
   const [error, setError] = useState("");
+  const [bulk, setBulk] = useState("");
 
   const isOwner = user.role === ROLES.OWNER;
-  const canSeeAnalytics = user.role !== ROLES.GUEST;
-  const canChangeMode = user.role !== ROLES.GUEST;
+  const analytics = user.role !== ROLES.GUEST;
 
   const load = useCallback(async () => {
     try {
       const list = await api(`/api/homes/${home.home_id}/devices`);
       setDevices(list);
-      if (canSeeAnalytics) {
+      if (analytics) {
         const [en, ev] = await Promise.all([
-          api(`/api/homes/${home.home_id}/energy?days=1`),
+          api(`/api/homes/${home.home_id}/energy?days=7`),
           api(`/api/homes/${home.home_id}/events?limit=6`),
         ]);
         setEnergy(en);
@@ -38,10 +62,11 @@ export default function Dashboard() {
     } catch (e) {
       setError(e.message);
     }
-  }, [home.home_id, canSeeAnalytics]);
+  }, [home.home_id, analytics]);
 
   useEffect(() => {
     setDevices(null);
+    setRoom(null);
     load();
     const timer = setInterval(load, 30000); // автооновлення стану раз на 30 с
     return () => clearInterval(timer);
@@ -49,94 +74,266 @@ export default function Dashboard() {
 
   const replaceDevice = (d) => {
     setDevices((list) => list.map((x) => (x.device_id === d.device_id ? { ...x, ...d } : x)));
-    if (canSeeAnalytics) api(`/api/homes/${home.home_id}/events?limit=6`).then(setEvents).catch(() => {});
+    if (analytics) api(`/api/homes/${home.home_id}/events?limit=6`).then(setEvents).catch(() => {});
   };
 
-  // Групування пристроїв за кімнатами
-  const byRoom = useMemo(() => {
-    const groups = new Map();
+  const rooms = useMemo(() => {
+    const map = new Map();
     (devices || []).forEach((d) => {
-      if (!groups.has(d.room_name)) groups.set(d.room_name, []);
-      groups.get(d.room_name).push(d);
+      if (!map.has(d.room_id)) map.set(d.room_id, { id: d.room_id, name: d.room_name, list: [] });
+      map.get(d.room_id).list.push(d);
     });
-    return [...groups.entries()];
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "uk"));
   }, [devices]);
 
-  if (!devices && !error) return <PageLoader />;
+  // Групова дія над кількома пристроями (швидке керування)
+  const runBulk = async (key, targets, action, extra) => {
+    setBulk(key);
+    let ok = 0;
+    for (const d of targets) {
+      try {
+        await api(`/api/devices/${d.device_id}/command`, { method: "POST", body: { action } });
+        ok += 1;
+      } catch { /* пристрій без права керування — пропускаємо */ }
+    }
+    if (extra) await extra();
+    await load();
+    setBulk("");
+    toast({ type: "success", title: "Готово", text: `Виконано для ${ok} з ${targets.length} пристроїв` });
+  };
 
-  const onCount = (devices || []).filter(isOn).length;
-  const totalPower = (devices || []).reduce((s, d) => s + (d.power_w || 0), 0);
-  const alarms = (devices || []).filter((d) => d.state === "спрацював").length;
+  if (!devices && !error) return <PageLoader />;
+  const all = devices || [];
+  const controllable = all.filter((d) => d.actions.length > 0);
+  const lights = controllable.filter((d) => d.type_name === "освітлення");
+  const lightsOn = lights.filter(isOn);
+  const locks = controllable.filter((d) => d.actions.includes("замкнути"));
+  const unlocked = locks.filter((d) => d.state !== "замкнено");
+  const alarms = all.filter((d) => d.state === "спрацював");
+  const thermos = all.filter((d) => d.type_name === "термостат" && d.value !== null);
+  const insideTemp = thermos.length ? thermos.reduce((s, d) => s + d.value, 0) / thermos.length : null;
+  const totalPower = all.reduce((s, d) => s + (d.power_w || 0), 0);
+  const today = energy?.by_day?.[energy.by_day.length - 1];
+  const maxDay = Math.max(...(energy?.by_day || []).map((d) => d.kwh), 0.001);
+  const shown = (room ? all.filter((d) => d.room_id === room) : all)
+    .slice().sort((a, b) => (a.category === "датчик") - (b.category === "датчик") || a.room_name.localeCompare(b.room_name, "uk"));
+
+  const leaveHome = () => runBulk(
+    "leave",
+    controllable.filter((d) => isOn(d) && d.type_name !== "камера" && d.type_name !== "термостат"),
+    "вимкнути",
+    async () => {
+      if (home.mode === "Вдома") {
+        try {
+          updateHome(await api(`/api/homes/${home.home_id}/mode`, { method: "PATCH", body: { mode: "Немає вдома" } }));
+        } catch (e) { toast({ type: "error", title: "Режим не змінено", text: e.message }); }
+      }
+    },
+  );
+
+  const QUICK = [
+    {
+      key: "lights", icon: lightsOn.length ? Lightbulb : LightbulbOff, title: "Світло",
+      text: lights.length ? `${lightsOn.length} з ${lights.length} увімкнено` : "Немає пристроїв",
+      action: lightsOn.length ? "Вимкнути все" : "Увімкнути все",
+      disabled: lights.length === 0,
+      run: () => runBulk("lights", lightsOn.length ? lightsOn : lights, lightsOn.length ? "вимкнути" : "увімкнути"),
+    },
+    {
+      key: "locks", icon: Lock, title: "Замки",
+      text: locks.length ? (unlocked.length ? `${unlocked.length} відімкнено` : "Усі замкнено") : "Немає замків",
+      action: "Замкнути все", disabled: unlocked.length === 0,
+      run: () => runBulk("locks", unlocked, "замкнути"),
+    },
+    {
+      key: "leave", icon: LogOut, title: "Я йду з дому",
+      text: "Вимкнути світло й розетки, режим «Немає вдома»", action: "Запустити",
+      disabled: user.role === ROLES.GUEST, run: leaveHome,
+    },
+  ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Привітання і режим */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{home.name}</h1>
-          <p className="mt-1 text-sm text-slate-500">{home.address} · режим з {fmtDateTime(home.mode_changed_at)}</p>
+          <p className="text-sm text-slate-500">
+            {new Date().toLocaleDateString("uk-UA", { weekday: "long", day: "numeric", month: "long" })}
+          </p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">{greeting()}, {vocative(user.first_name)}! 👋</h1>
+          <p className="mt-1 text-slate-500">{home.name} · {home.address}</p>
         </div>
-        <ModeSwitch disabled={!canChangeMode} />
+        <ModeSwitch disabled={user.role === ROLES.GUEST} />
       </div>
 
       <ErrorBox message={error} />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat icon={Boxes} label="Пристрої" value={devices?.length ?? 0} hint={`${(devices || []).filter((d) => d.is_online).length} онлайн`} />
-        <Stat icon={Power} label="Увімкнено зараз" value={onCount} tone="blue" />
-        <Stat icon={Gauge} label="Поточна потужність" value={fmtPower(totalPower)} tone="amber" />
-        {canSeeAnalytics ? (
-          <Stat icon={Zap} label="Спожито сьогодні" value={`${fmtNum(energy?.total_kwh, 2)} кВт·год`} hint={energy ? fmtMoney(energy.cost_uah) : ""} tone="violet" />
-        ) : (
-          <Stat icon={ShieldAlert} label="Тривоги" value={alarms} tone="red" />
-        )}
+      <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+        {/* Статус будинку */}
+        <div className={`relative flex flex-col overflow-hidden rounded-3xl p-6 text-white ${alarms.length ? "bg-gradient-to-br from-rose-600 to-rose-500" : "bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 dark:from-[#2e1065] dark:via-[#4c1d95] dark:to-[#7c3aed]"}`}>
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
+          <div className="relative flex items-center gap-2 text-sm text-white/90">
+            {alarms.length ? <ShieldAlert className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
+            {alarms.length ? `Увага: спрацювало датчиків — ${alarms.length}` : "Дім у безпеці"}
+            <span className="ml-auto rounded-full bg-white/15 px-2.5 py-0.5 text-xs">Режим: {home.mode}</span>
+          </div>
+          <div className="relative mt-5 grid grid-cols-3 gap-4">
+            <div>
+              <p className="flex items-center gap-1 text-xs text-white/75"><Thermometer className="h-3.5 w-3.5" />У приміщенні</p>
+              <p className="mt-1 text-3xl font-bold sm:text-4xl">{insideTemp !== null ? `${fmtNum(insideTemp)}°` : "—"}</p>
+            </div>
+            <div>
+              <p className="flex items-center gap-1 text-xs text-white/75"><Zap className="h-3.5 w-3.5" />Потужність зараз</p>
+              <p className="mt-1 text-3xl font-bold sm:text-4xl">{fmtPower(totalPower)}</p>
+            </div>
+            <div>
+              <p className="flex items-center gap-1 text-xs text-white/75"><Boxes className="h-3.5 w-3.5" />Пристрої</p>
+              <p className="mt-1 text-3xl font-bold sm:text-4xl">{all.filter(isOn).length}<span className="text-lg font-medium text-white/70">/{all.length}</span></p>
+              <p className="text-xs text-white/70">увімкнено</p>
+            </div>
+          </div>
+          {alarms.length > 0 && (
+            <p className="relative mt-4 rounded-xl bg-white/15 px-3 py-2 text-sm">
+              {alarms.map((d) => `${d.name} (${d.room_name})`).join(", ")}
+            </p>
+          )}
+          <div className="relative mt-auto grid gap-2 pt-6 text-sm sm:grid-cols-2">
+            {today && (
+              <div className="rounded-2xl bg-white/10 px-4 py-3">
+                <p className="text-xs text-white/70">Спожито сьогодні</p>
+                <p className="font-semibold">{fmtNum(today.kwh, 2)} кВт·год · {fmtMoney(today.cost_uah)}</p>
+              </div>
+            )}
+            <div className="rounded-2xl bg-white/10 px-4 py-3">
+              <p className="text-xs text-white/70">Режим «{home.mode}» з</p>
+              <p className="font-semibold">{new Date(home.mode_changed_at).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Швидке керування */}
+        <Card className="p-5">
+          <h2 className="font-semibold text-slate-900">Швидке керування</h2>
+          <div className="mt-3 space-y-2">
+            {QUICK.map(({ key, icon: Icon, title, text, action, disabled, run }) => (
+              <div key={key} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                <span className="rounded-xl bg-brand-50 p-2 text-brand-700"><Icon className="h-5 w-5" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-slate-900">{title}</p>
+                  <p className="truncate text-xs text-slate-500">{text}</p>
+                </div>
+                <Button size="sm" variant="secondary" onClick={run} disabled={disabled || !!bulk} loading={bulk === key}>{action}</Button>
+              </div>
+            ))}
+          </div>
+        </Card>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
-        <div className="space-y-6">
-          {devices.length === 0 ? (
+      {/* Кімнати */}
+      {rooms.length > 0 && (
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-slate-900">Кімнати</h2>
+            {isOwner && <Link to="/app/rooms" className="flex items-center gap-1 text-sm text-brand-700 hover:underline">Керувати <ArrowRight className="h-3.5 w-3.5" /></Link>}
+          </div>
+          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-5">
+            <RoomCard name="Усі кімнати" icon={Boxes} active={room === null} onClick={() => setRoom(null)}
+              on={all.filter(isOn).length} total={all.length} />
+            {rooms.map((r) => {
+              const th = r.list.find((d) => d.type_name === "термостат" && d.value !== null);
+              return (
+                <RoomCard key={r.id} name={r.name} icon={Home} active={room === r.id} onClick={() => setRoom(room === r.id ? null : r.id)}
+                  on={r.list.filter(isOn).length} total={r.list.length} temp={th?.value} alarm={r.list.some((d) => d.state === "спрацював")} />
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+        {/* Пристрої */}
+        <section>
+          <h2 className="mb-3 text-lg font-semibold text-slate-900">
+            {room ? rooms.find((r) => r.id === room)?.name : "Усі пристрої"}
+            <span className="ml-2 text-sm font-normal text-slate-400">{shown.length}</span>
+          </h2>
+          {all.length === 0 ? (
             <Card>
               <EmptyState icon={Boxes} title="Ще немає пристроїв"
-                text={isOwner ? "Додайте перший пристрій, щоб керувати ним з дашборда." : "Власник ще не надав вам доступу до пристроїв."}
+                text={isOwner ? "Додайте перший пристрій, щоб керувати ним звідси." : "Власник ще не надав вам доступу до пристроїв."}
                 action={isOwner && <Link to="/app/devices"><Button><Plus className="h-4 w-4" />Додати пристрій</Button></Link>} />
             </Card>
           ) : (
-            byRoom.map(([room, list]) => (
-              <section key={room}>
-                <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-500">
-                  {room} <span className="font-normal normal-case text-slate-400">· {list.length}</span>
-                </h2>
-                <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-                  {list.map((d) => <DeviceCard key={d.device_id} device={d} onChange={replaceDevice} canSimulate={isOwner} />)}
-                </div>
-              </section>
-            ))
-          )}
-        </div>
-
-        {canSeeAnalytics && (
-          <Card className="h-fit">
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-              <h2 className="font-semibold text-slate-900">Останні події</h2>
-              <Link to="/app/events" className="text-sm text-brand-700 hover:underline">Усі</Link>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
+              {shown.map((d) => <DeviceTile key={d.device_id} device={d} onChange={replaceDevice} canSimulate={isOwner} />)}
             </div>
-            {events.length === 0 ? (
-              <p className="px-4 py-6 text-center text-sm text-slate-500">Подій ще немає</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {events.map((e) => (
-                  <li key={e.event_id} className="px-4 py-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge tone={eventTone(e.event_type, e.result)}>{e.event_type}</Badge>
-                      <span className="text-xs text-slate-400">{fmtDateTime(e.occurred_at)}</span>
+          )}
+        </section>
+
+        {analytics && (
+          <aside className="space-y-6">
+            {/* Енергія за тиждень */}
+            <Card className="p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-2 font-semibold text-slate-900"><BarChart3 className="h-4 w-4 text-brand-600" />Енергоспоживання</h2>
+                <Link to="/app/energy" className="text-sm text-brand-700 hover:underline">Детально</Link>
+              </div>
+              <p className="mt-3 text-3xl font-bold text-slate-900">{fmtNum(today?.kwh, 1)} <span className="text-base font-medium text-slate-500">кВт·год сьогодні</span></p>
+              <p className="text-sm text-slate-500">{today ? fmtMoney(today.cost_uah) : ""} · за 7 днів {fmtNum(energy?.total_kwh, 1)} кВт·год</p>
+              <div className="mt-4 flex h-28 gap-1.5">
+                {(energy?.by_day || []).map((d, i, arr) => (
+                  <div key={d.date} className="group flex h-full flex-1 flex-col items-center gap-1">
+                    <div className="flex w-full flex-1 items-end">
+                      <div title={`${fmtNum(d.kwh, 2)} кВт·год`}
+                        className={`w-full rounded-lg transition ${i === arr.length - 1 ? "bg-brand-600" : "bg-brand-200 group-hover:bg-brand-300"}`}
+                        style={{ height: `${Math.max(6, (d.kwh / maxDay) * 100)}%` }} />
                     </div>
-                    <p className="mt-1.5 text-sm text-slate-700">{e.description}</p>
-                  </li>
+                    <span className="text-[10px] text-slate-400">{fmtShortDate(d.date).slice(0, 2)}</span>
+                  </div>
                 ))}
-              </ul>
-            )}
-          </Card>
+              </div>
+            </Card>
+
+            {/* Останні події */}
+            <Card className="p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold text-slate-900">Останні події</h2>
+                <Link to="/app/events" className="text-sm text-brand-700 hover:underline">Усі</Link>
+              </div>
+              {events.length === 0 ? (
+                <p className="py-6 text-center text-sm text-slate-500">Подій ще немає</p>
+              ) : (
+                <ol className="relative mt-4 space-y-4 border-l border-slate-200 pl-5">
+                  {events.map((e) => (
+                    <li key={e.event_id} className="relative">
+                      <span className={`absolute -left-[25px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-surface ${e.result === "помилка" ? "bg-rose-500" : EVENT_DOT[e.event_type] || "bg-slate-400"}`} />
+                      <p className="text-xs text-slate-400">{fmtTime(e.occurred_at)} · {e.event_type}</p>
+                      <p className="text-sm text-slate-700">{e.description}</p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </Card>
+          </aside>
         )}
       </div>
     </div>
+  );
+}
+
+function RoomCard({ name, icon: Icon, active, onClick, on, total, temp, alarm }) {
+  return (
+    <button onClick={onClick}
+      className={`min-w-[150px] rounded-2xl p-4 text-left transition ${active ? "bg-brand-600 text-white shadow-glow" : "border border-slate-200 bg-surface hover:border-brand-300"}`}>
+      <div className="flex items-center justify-between">
+        <Icon className={`h-5 w-5 ${active ? "text-white" : "text-brand-600"}`} />
+        {alarm ? <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse-ring" />
+          : on > 0 && <span className={`h-2 w-2 rounded-full ${active ? "bg-white" : "bg-emerald-500"}`} />}
+      </div>
+      <p className={`mt-3 truncate font-semibold ${active ? "text-white" : "text-slate-900"}`}>{name}</p>
+      <p className={`text-xs ${active ? "text-white/80" : "text-slate-500"}`}>
+        {on} з {total} увімкн.{temp !== undefined && temp !== null ? ` · ${fmtNum(temp)}°` : ""}
+      </p>
+    </button>
   );
 }

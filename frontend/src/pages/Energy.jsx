@@ -7,6 +7,7 @@ import { Card, ErrorBox, PageHeader, PageLoader, Stat, Tabs } from "../component
 import { api } from "../lib/api.js";
 import { fmtMoney, fmtNum, fmtShortDate } from "../lib/format.js";
 import { useHome } from "../lib/home.jsx";
+import { useTheme } from "../lib/theme.jsx";
 
 const PERIODS = [
   { value: 7, label: "7 днів" },
@@ -17,6 +18,7 @@ const PERIODS = [
 // Енергоаналітика (FR-13): E = Σ P·Δt, C = E · тариф, розподіл за днями, кімнатами, пристроями
 export default function Energy() {
   const { home } = useHome();
+  const { chart, tooltipStyle } = useTheme();
   const [days, setDays] = useState(7);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -49,14 +51,14 @@ export default function Energy() {
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.by_day} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
-                  <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="date" tickFormatter={fmtShortDate} tick={{ fontSize: 11, fill: "#64748b" }} />
-                  <YAxis tick={{ fontSize: 11, fill: "#64748b" }} width={45} />
-                  <Tooltip labelFormatter={(d) => new Date(d).toLocaleDateString("uk-UA")}
+                  <CartesianGrid stroke={chart.grid} vertical={false} />
+                  <XAxis dataKey="date" tickFormatter={fmtShortDate} tick={{ fontSize: 11, fill: chart.axis }} />
+                  <YAxis tick={{ fontSize: 11, fill: chart.axis }} width={45} />
+                  <Tooltip contentStyle={tooltipStyle} labelFormatter={(d) => new Date(d).toLocaleDateString("uk-UA")}
                     formatter={(v, _n, p) => [`${fmtNum(v, 2)} кВт·год (${fmtMoney(p.payload.cost_uah)})`, "Спожито"]} />
                   <Bar dataKey="kwh" radius={[4, 4, 0, 0]}>
                     {data.by_day.map((d) => (
-                      <Cell key={d.date} fill={d.date === data.max_day?.date ? "#d97706" : "#0d9488"} />
+                      <Cell key={d.date} fill={d.date === data.max_day?.date ? chart.secondary : chart.primary} />
                     ))}
                   </Bar>
                 </BarChart>

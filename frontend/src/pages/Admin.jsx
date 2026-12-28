@@ -9,6 +9,7 @@ import {
 } from "../components/ui.jsx";
 import { api, qs } from "../lib/api.js";
 import { useAuth } from "../lib/auth.jsx";
+import { ThemeToggle } from "../lib/theme.jsx";
 import { fmtDateTime, fmtNum } from "../lib/format.js";
 
 const TABS = [
@@ -24,13 +25,14 @@ export default function Admin() {
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-surface/80 backdrop-blur-lg">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Logo />
             <Badge tone="violet">Адміністрування</Badge>
           </div>
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             <span className="hidden text-sm text-slate-600 sm:inline">{user.first_name} {user.last_name}</span>
             <button onClick={logout} title="Вийти" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><LogOut className="h-5 w-5" /></button>
           </div>

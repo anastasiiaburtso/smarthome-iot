@@ -237,3 +237,44 @@ class PlatformStats(BaseModel):
     devices: int
     events_24h: int
     incidents_24h: int
+
+
+# ---------- Доступ (члени сім'ї та права на пристрої) ----------
+
+class PermissionItem(BaseModel):
+    device_id: int
+    can_view: bool
+    can_control: bool
+
+
+class MemberCreate(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=64)
+    first_name: str = Field(min_length=1, max_length=60)
+    last_name: str = Field(min_length=1, max_length=60)
+    relation: str = Field(min_length=1, max_length=30)
+    can_change_mode: bool = False
+
+
+class MemberUpdate(BaseModel):
+    relation: str | None = Field(default=None, min_length=1, max_length=30)
+    can_change_mode: bool | None = None
+    receives_alerts: bool | None = None
+
+
+class MemberOut(BaseModel):
+    member_id: int
+    user_id: int
+    login: str
+    first_name: str
+    last_name: str
+    relation: str
+    can_change_mode: bool
+    receives_alerts: bool
+    is_active: bool
+    joined_at: datetime
+    permissions: list[PermissionItem]
+
+
+class PermissionsIn(BaseModel):
+    permissions: list[PermissionItem]

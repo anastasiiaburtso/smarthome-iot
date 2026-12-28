@@ -10,6 +10,7 @@ import { api } from "../lib/api.js";
 import { ROLES, useAuth } from "../lib/auth.jsx";
 import { deviceIcon, eventTone, fmtChartTime, fmtDateTime, fmtNum, fmtPower, stateTone } from "../lib/format.js";
 import { useHome } from "../lib/home.jsx";
+import { useTheme } from "../lib/theme.jsx";
 
 const PERIODS = [
   { value: 24, label: "24 год" },
@@ -22,6 +23,7 @@ export default function DeviceDetail() {
   const { deviceId } = useParams();
   const { user } = useAuth();
   const { home } = useHome();
+  const { chart, tooltipStyle } = useTheme();
   const [device, setDevice] = useState(null);
   const [hours, setHours] = useState(24);
   const [points, setPoints] = useState([]);
@@ -135,15 +137,15 @@ export default function DeviceDetail() {
               <AreaChart data={points} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="powerFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0d9488" stopOpacity={0.25} />
-                    <stop offset="100%" stopColor="#0d9488" stopOpacity={0} />
+                    <stop offset="0%" stopColor={chart.primary} stopOpacity={0.25} />
+                    <stop offset="100%" stopColor={chart.primary} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={fmtChartTime} tick={{ fontSize: 11, fill: "#64748b" }} minTickGap={40} />
-                <YAxis tick={{ fontSize: 11, fill: "#64748b" }} width={50} />
-                <Tooltip labelFormatter={fmtChartTime} formatter={(v) => [`${fmtNum(v)} Вт`, "Потужність"]} />
-                <Area type="stepAfter" dataKey="power_w" stroke="#0d9488" strokeWidth={2} fill="url(#powerFill)" />
+                <CartesianGrid stroke={chart.grid} vertical={false} />
+                <XAxis dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={fmtChartTime} tick={{ fontSize: 11, fill: chart.axis }} minTickGap={40} />
+                <YAxis tick={{ fontSize: 11, fill: chart.axis }} width={50} />
+                <Tooltip contentStyle={tooltipStyle} labelFormatter={fmtChartTime} formatter={(v) => [`${fmtNum(v)} Вт`, "Потужність"]} />
+                <Area type="stepAfter" dataKey="power_w" stroke={chart.primary} strokeWidth={2} fill="url(#powerFill)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -156,11 +158,11 @@ export default function DeviceDetail() {
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={points} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={fmtChartTime} tick={{ fontSize: 11, fill: "#64748b" }} minTickGap={40} />
-                <YAxis tick={{ fontSize: 11, fill: "#64748b" }} width={50} domain={["auto", "auto"]} />
-                <Tooltip labelFormatter={fmtChartTime} formatter={(v) => [`${fmtNum(v)} ${device.value_unit}`, "Значення"]} />
-                <Line type="stepAfter" dataKey="value" stroke="#d97706" strokeWidth={2} dot={false} connectNulls />
+                <CartesianGrid stroke={chart.grid} vertical={false} />
+                <XAxis dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={fmtChartTime} tick={{ fontSize: 11, fill: chart.axis }} minTickGap={40} />
+                <YAxis tick={{ fontSize: 11, fill: chart.axis }} width={50} domain={["auto", "auto"]} />
+                <Tooltip contentStyle={tooltipStyle} labelFormatter={fmtChartTime} formatter={(v) => [`${fmtNum(v)} ${device.value_unit}`, "Значення"]} />
+                <Line type="stepAfter" dataKey="value" stroke={chart.secondary} strokeWidth={2} dot={false} connectNulls />
               </LineChart>
             </ResponsiveContainer>
           </div>

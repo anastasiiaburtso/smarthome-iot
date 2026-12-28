@@ -94,7 +94,7 @@ export default function DeviceControls({ device, onChange, canSimulate, compact 
       )}
 
       {hasValue && unit === "°C" && (
-        <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
+        <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-surface p-0.5">
           <Button size="icon" variant="ghost" disabled={busy || value <= 5} onClick={() => { const v = value - 0.5; setValue(v); command("встановити значення", v); }} aria-label="Менше">
             <Minus className="h-4 w-4" />
           </Button>

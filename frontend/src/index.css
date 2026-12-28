@@ -2,15 +2,62 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ---------- Палітри тем: значення — це R G B ---------- */
+:root {
+  /* світла тема: біле тло, майже чорний текст (мінімалізм) */
+  --s-50: 250 250 250;  --s-100: 244 244 245; --s-200: 228 228 231; --s-300: 212 212 216;
+  --s-400: 161 161 170; --s-500: 113 113 122; --s-600: 82 82 91;    --s-700: 63 63 70;
+  --s-800: 39 39 42;    --s-900: 24 24 27;    --s-950: 9 9 11;
+  --surface: 255 255 255;
+  /* фіолетовий акцент */
+  --b-50: 245 243 255;  --b-100: 237 233 254; --b-200: 221 214 254; --b-300: 196 181 253;
+  --b-400: 167 139 250; --b-500: 139 92 246;  --b-600: 124 58 237;  --b-700: 109 40 217;
+  --b-800: 91 33 182;   --b-900: 76 29 149;   --b-950: 46 16 101;
+  color-scheme: light;
+}
+
+.dark {
+  /* темна тема: глибокий фіолетово-чорний фон, шкала інвертована */
+  --s-50: 12 10 19;     --s-100: 26 23 38;    --s-200: 39 35 56;    --s-300: 55 50 77;
+  --s-400: 106 101 130; --s-500: 146 141 170; --s-600: 178 174 198; --s-700: 208 205 222;
+  --s-800: 228 226 238; --s-900: 244 243 250; --s-950: 252 252 255;
+  --surface: 21 18 32;
+  --b-50: 35 25 64;     --b-100: 48 33 92;    --b-200: 72 48 136;   --b-300: 109 76 190;
+  --b-700: 196 181 253; --b-800: 221 214 254; --b-900: 237 233 254;
+  color-scheme: dark;
+}
+
 @layer base {
   html { -webkit-font-smoothing: antialiased; }
-  body { @apply bg-slate-50 text-slate-800; }
-  input[type="range"] { accent-color: #0d9488; }
+  body { @apply bg-slate-50 text-slate-800 transition-colors duration-200; }
+  input[type="range"] { accent-color: rgb(var(--b-600)); }
 }
 
 @layer components {
-  .field { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-100; }
+  .field { @apply w-full rounded-xl border border-slate-200 bg-surface px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:opacity-60; }
   .label { @apply mb-1 block text-sm font-medium text-slate-700; }
   .table-th { @apply px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
   .table-td { @apply px-4 py-3 text-sm text-slate-700; }
 }
+
+/* ---------- Кольорові «пастельні» мітки в темній темі ---------- */
+.dark .bg-emerald-50, .dark .bg-emerald-100 { background-color: rgb(16 185 129 / 0.14); }
+.dark .bg-rose-50, .dark .bg-rose-100 { background-color: rgb(244 63 94 / 0.14); }
+.dark .bg-amber-50, .dark .bg-amber-100 { background-color: rgb(245 158 11 / 0.14); }
+.dark .bg-sky-50, .dark .bg-sky-100 { background-color: rgb(14 165 233 / 0.14); }
+.dark .bg-violet-50, .dark .bg-violet-100 { background-color: rgb(139 92 246 / 0.16); }
+.dark .text-emerald-600, .dark .text-emerald-700, .dark .text-emerald-800 { color: rgb(52 211 153); }
+.dark .text-rose-600, .dark .text-rose-700, .dark .text-rose-800 { color: rgb(251 113 133); }
+.dark .text-amber-600, .dark .text-amber-700, .dark .text-amber-800 { color: rgb(251 191 36); }
+.dark .text-sky-600, .dark .text-sky-700, .dark .text-sky-800 { color: rgb(56 189 248); }
+.dark .text-violet-600, .dark .text-violet-700, .dark .text-violet-800 { color: rgb(196 181 253); }
+.dark .ring-emerald-200 { --tw-ring-color: rgb(16 185 129 / 0.3); }
+.dark .ring-rose-200 { --tw-ring-color: rgb(244 63 94 / 0.3); }
+.dark .ring-amber-200 { --tw-ring-color: rgb(245 158 11 / 0.3); }
+.dark .ring-sky-200 { --tw-ring-color: rgb(14 165 233 / 0.3); }
+.dark .ring-violet-200 { --tw-ring-color: rgb(139 92 246 / 0.3); }
+.dark .border-rose-200, .dark .border-rose-300 { border-color: rgb(244 63 94 / 0.35); }
+.dark .border-emerald-200 { border-color: rgb(16 185 129 / 0.35); }
+.dark .border-sky-200 { border-color: rgb(14 165 233 / 0.35); }
+.dark .bg-orange-100 { background-color: rgb(249 115 22 / 0.16); }
+.dark .text-orange-600 { color: rgb(251 146 60); }
