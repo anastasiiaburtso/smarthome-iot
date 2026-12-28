@@ -168,7 +168,7 @@ export default function Dashboard() {
 
       <ErrorBox message={error} />
 
-      <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+      <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
         {/* Статус будинку */}
         <div className={`relative flex flex-col overflow-hidden rounded-3xl p-6 text-white ${alarms.length ? "bg-gradient-to-br from-rose-600 to-rose-500" : "bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 dark:from-[#2e1065] dark:via-[#4c1d95] dark:to-[#7c3aed]"}`}>
           <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
@@ -177,36 +177,26 @@ export default function Dashboard() {
             {alarms.length ? `Увага: спрацювало датчиків — ${alarms.length}` : "Дім у безпеці"}
             <span className="ml-auto rounded-full bg-white/15 px-2.5 py-0.5 text-xs">Режим: {home.mode}</span>
           </div>
-          <div className="relative mt-5 grid grid-cols-3 gap-4">
-            <div>
-              <p className="flex items-center gap-1 text-xs text-white/75"><Thermometer className="h-3.5 w-3.5" />У приміщенні</p>
-              <p className="mt-1 text-3xl font-bold sm:text-4xl">{insideTemp !== null ? `${fmtNum(insideTemp)}°` : "—"}</p>
-            </div>
-            <div>
-              <p className="flex items-center gap-1 text-xs text-white/75"><Zap className="h-3.5 w-3.5" />Потужність зараз</p>
-              <p className="mt-1 text-3xl font-bold sm:text-4xl">{fmtPower(totalPower)}</p>
-            </div>
-            <div>
-              <p className="flex items-center gap-1 text-xs text-white/75"><Boxes className="h-3.5 w-3.5" />Пристрої</p>
-              <p className="mt-1 text-3xl font-bold sm:text-4xl">{all.filter(isOn).length}<span className="text-lg font-medium text-white/70">/{all.length}</span></p>
-              <p className="text-xs text-white/70">увімкнено</p>
-            </div>
+          <div className="relative mt-5 grid grid-cols-3 gap-3">
+            <StatusValue icon={Thermometer} label="Всередині" value={insideTemp !== null ? `${fmtNum(insideTemp)}°` : "—"} />
+            <StatusValue icon={Zap} label="Потужність" value={fmtPower(totalPower)} />
+            <StatusValue icon={Boxes} label="Увімкнено" value={<>{all.filter(isOn).length}<span className="text-base font-medium text-white/70">/{all.length}</span></>} />
           </div>
           {alarms.length > 0 && (
             <p className="relative mt-4 rounded-xl bg-white/15 px-3 py-2 text-sm">
               {alarms.map((d) => `${d.name} (${d.room_name})`).join(", ")}
             </p>
           )}
-          <div className="relative mt-auto grid gap-2 pt-6 text-sm sm:grid-cols-2">
+          <div className="relative mt-auto grid gap-2 pt-5 text-sm sm:grid-cols-2">
             {today && (
-              <div className="rounded-2xl bg-white/10 px-4 py-3">
-                <p className="text-xs text-white/70">Спожито сьогодні</p>
-                <p className="font-semibold">{fmtNum(today.kwh, 2)} кВт·год · {fmtMoney(today.cost_uah)}</p>
+              <div className="min-w-0 rounded-2xl bg-white/10 px-4 py-2.5">
+                <p className="truncate text-xs text-white/70">Спожито сьогодні</p>
+                <p className="truncate font-semibold">{fmtNum(today.kwh, 2)} кВт·год · {fmtMoney(today.cost_uah)}</p>
               </div>
             )}
-            <div className="rounded-2xl bg-white/10 px-4 py-3">
-              <p className="text-xs text-white/70">Режим «{home.mode}» з</p>
-              <p className="font-semibold">{new Date(home.mode_changed_at).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</p>
+            <div className="min-w-0 rounded-2xl bg-white/10 px-4 py-2.5">
+              <p className="truncate text-xs text-white/70">Режим «{home.mode}» з</p>
+              <p className="truncate font-semibold">{new Date(home.mode_changed_at).toLocaleString("uk-UA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
             </div>
           </div>
         </div>
@@ -317,6 +307,16 @@ export default function Dashboard() {
           </aside>
         )}
       </div>
+    </div>
+  );
+}
+
+// Одне значення у фіолетовій картці: шрифт зменшується на вузьких екранах, текст не переноситься
+function StatusValue({ icon: Icon, label, value }) {
+  return (
+    <div className="min-w-0">
+      <p className="flex items-center gap-1 truncate text-xs text-white/75"><Icon className="h-3.5 w-3.5 shrink-0" />{label}</p>
+      <p className="mt-1 whitespace-nowrap text-2xl font-bold tracking-tight sm:text-3xl 2xl:text-4xl">{value}</p>
     </div>
   );
 }

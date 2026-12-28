@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 import {
-  BarChart3, Bell, Boxes, DoorOpen, Home, LayoutGrid, LogOut, Menu, Plus, ScrollText, Settings, ShieldCheck, Users, X,
+  BarChart3, Bell, Boxes, DoorOpen, Home, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, ScrollText,
+  Settings, ShieldCheck, Users, X,
 } from "lucide-react";
 import { ROLES, useAuth } from "../lib/auth.jsx";
 import { HomeProvider, useHome } from "../lib/home.jsx";
@@ -20,13 +21,13 @@ const NAV = [
   { to: "/app/settings", label: "Налаштування", icon: Settings, roles: [ROLES.OWNER] },
 ];
 
-export function Logo({ className = "", subtitle = true }) {
+export function Logo({ className = "", subtitle = true, compact = false }) {
   return (
-    <Link to="/" className={`flex items-center gap-2.5 ${className}`}>
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white shadow-glow">
+    <Link to="/" className={`flex items-center gap-2.5 ${className}`} title="SmartHome">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-glow">
         <Home className="h-5 w-5" />
       </span>
-      <span className="leading-tight">
+      <span className={`leading-tight ${compact ? "hidden" : ""}`}>
         <span className="block font-bold tracking-tight text-slate-900">SmartHome</span>
         {subtitle && <span className="block text-[11px] text-slate-500">IoT Management System</span>}
       </span>
@@ -38,7 +39,7 @@ export function initials(user) {
   return `${user?.first_name?.[0] || ""}${user?.last_name?.[0] || ""}`.toUpperCase();
 }
 
-function Sidebar({ onNavigate }) {
+function Sidebar({ onNavigate, compact = false }) {
   const { user } = useAuth();
   const items = NAV.filter((n) => !n.roles || n.roles.includes(user.role));
   return (
@@ -49,11 +50,12 @@ function Sidebar({ onNavigate }) {
           to={to}
           end={end}
           onClick={onNavigate}
+          title={compact ? label : undefined}
           className={({ isActive }) =>
-            `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${isActive ? "bg-brand-600 text-white shadow-glow" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
+            `flex items-center gap-3 rounded-xl py-2.5 text-sm font-medium transition ${compact ? "justify-center px-0" : "px-3"} ${isActive ? "bg-brand-600 text-white shadow-glow" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
         >
-          <Icon className="h-[18px] w-[18px]" />
-          {label}
+          <Icon className="h-[18px] w-[18px] shrink-0" />
+          {!compact && label}
         </NavLink>
       ))}
     </nav>
@@ -61,10 +63,17 @@ function Sidebar({ onNavigate }) {
 }
 
 // Невелика картка внизу бічної панелі: поточний режим будинку
-function ModeCard() {
+function ModeCard({ compact = false }) {
   const { home } = useHome();
   if (!home) return null;
   const tone = home.mode === "Охорона" ? "text-rose-600" : home.mode === "Немає вдома" ? "text-amber-600" : "text-emerald-600";
+  if (compact) {
+    return (
+      <div title={`${home.name} · режим: ${home.mode}`} className="flex justify-center rounded-2xl border border-slate-200 bg-slate-50 py-3">
+        <ShieldCheck className={`h-5 w-5 ${tone}`} />
+      </div>
+    );
+  }
   return (
     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
       <div className="flex items-center gap-2">
@@ -146,20 +155,28 @@ function AppContent() {
   return <Outlet />;
 }
 
+const COLLAPSE_KEY = "smarthome_sidebar_collapsed";
+
 export default function AppLayout() {
   const [open, setOpen] = useState(false);
+  // Згорнута бічна панель (лише іконки); стан запам'ятовується
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem(COLLAPSE_KEY) === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(COLLAPSE_KEY, collapsed ? "1" : "0"); } catch { /* ignore */ }
+  }, [collapsed]);
   return (
     <HomeProvider>
       <IncidentWatcher />
       <div className="min-h-screen lg:flex">
         {/* Бічна панель (комп'ютер) */}
-        <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-surface lg:block">
-          <div className="sticky top-0 flex h-screen flex-col gap-8 p-5">
-            <Logo className="px-1" />
-            <Sidebar />
-            <div className="mt-auto space-y-3">
-              <ModeCard />
-              <p className="px-1 text-[11px] text-slate-400">Курсова робота · ОІ-32 · 2026</p>
+        <aside className={`hidden shrink-0 border-r border-slate-200 bg-surface transition-[width] duration-200 lg:block ${collapsed ? "w-[76px]" : "w-64"}`}>
+          <div className={`sticky top-0 flex h-screen flex-col gap-8 ${collapsed ? "px-3 py-5" : "p-5"}`}>
+            <Logo className={collapsed ? "justify-center" : "px-1"} compact={collapsed} />
+            <Sidebar compact={collapsed} />
+            <div className="mt-auto">
+              <ModeCard compact={collapsed} />
             </div>
           </div>
         </aside>
@@ -184,6 +201,10 @@ export default function AppLayout() {
             <div className="flex items-center gap-3">
               <button onClick={() => setOpen(true)} className="rounded-xl p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Меню">
                 <Menu className="h-5 w-5" />
+              </button>
+              <button onClick={() => setCollapsed((c) => !c)} className="hidden rounded-xl p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 lg:block"
+                title={collapsed ? "Розгорнути панель" : "Згорнути панель"} aria-label="Згорнути або розгорнути бічну панель">
+                {collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
               </button>
               <HomeSwitcher />
             </div>

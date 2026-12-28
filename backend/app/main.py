@@ -1,11 +1,14 @@
 import asyncio
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from sqlalchemy import func, select
+
 from . import models  # noqa: F401 — реєструє таблиці в Base
-from .database import Base, engine
+from .database import Base, SessionLocal, engine
 from .routers import access, admin, auth, devices, energy, events, homes, rooms
 from .services.simulator import run_simulator
 
@@ -13,6 +16,13 @@ from .services.simulator import run_simulator
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    # На хостингу диск очищається після перезапуску: якщо БД порожня — заповнюємо демо-даними
+    if os.environ.get("AUTO_SEED") == "1":
+        with SessionLocal() as db:
+            empty = db.scalar(select(func.count()).select_from(models.User)) == 0
+        if empty:
+            import seed  # backend/seed.py
+            seed.main()
     stop = asyncio.Event()
     task = asyncio.create_task(run_simulator(stop))  # симулятор стартує разом із сервером
     yield
@@ -26,10 +36,13 @@ app = FastAPI(
     swagger_ui_parameters={"persistAuthorization": True},  # Swagger не забуває токен
 )
 
-# CORS: дозволяємо фронтенду (Vite, порт 5173) звертатися до API
+# CORS: дозволяємо фронтенду звертатися до API — локально (Vite, порт 5173)
+# і з розміщеної версії (*.onrender.com або адреса зі змінної FRONTEND_URL)
+extra_origins = [o.strip() for o in os.environ.get("FRONTEND_URL", "").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", *extra_origins],
+    allow_origin_regex=r"https://[a-z0-9-]+\.onrender\.com",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

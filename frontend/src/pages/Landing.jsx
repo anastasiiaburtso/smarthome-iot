@@ -208,7 +208,7 @@ export default function Landing() {
       <footer className="border-t border-slate-200/70 py-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 text-sm text-slate-500">
           <Logo subtitle={false} />
-          <p>Курсова робота з дисципліни «Вебтехнології та розробка вебзастосувань» · НУ «Львівська політехніка», 2026</p>
+          <p>© 2026 SmartHome IoT MS. Усі права захищено.</p>
         </div>
       </footer>
     </div>

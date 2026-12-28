@@ -1,10 +1,11 @@
+import os
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
 
-# Секретний ключ для підпису токенів. У реальному проєкті — у змінних оточення
-SECRET_KEY = "smarthome-coursework-secret-change-me"
+# Секретний ключ для підпису токенів: на сервері береться зі змінної оточення SECRET_KEY
+SECRET_KEY = os.environ.get("SECRET_KEY", "smarthome-local-development-secret-key-2026")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_MINUTES = 8 * 60  # токен діє 8 годин
 

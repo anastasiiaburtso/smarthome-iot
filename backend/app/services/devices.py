@@ -8,6 +8,10 @@ STATE_ON, STATE_OFF = "увімкнено", "вимкнено"
 STATE_LOCKED, STATE_UNLOCKED = "замкнено", "відімкнено"
 STATE_NORMAL, STATE_TRIGGERED = "норма", "спрацював"
 
+# Найбільший інтервал між показаннями, який вважаємо безперервною роботою.
+# Якщо сервер був вимкнений довше, пристрій вважається офлайн і цей час не рахується в енергію.
+MAX_GAP_HOURS = 1.0
+
 # Допустимі межі значень за одиницею виміру типу пристрою
 VALUE_LIMITS = {"%": (0, 100), "°C": (5, 30)}
 
@@ -65,6 +69,7 @@ def write_telemetry(db, device: Device, state: str, value: float | None,
     energy = 0.0
     if prev is not None:
         dt_hours = max((when - prev.recorded_at).total_seconds(), 0) / 3600
+        dt_hours = min(dt_hours, MAX_GAP_HOURS)  # розрив у даних не рахуємо як споживання
         energy = (prev.power_w or 0) * dt_hours / 1000
     if power_w is None:
         power_w = calc_power(device.type, state, value)
