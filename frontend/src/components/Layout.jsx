@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 import {
   BarChart3, Bell, Boxes, DoorOpen, Home, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, ScrollText,
-  Settings, ShieldCheck, Users, X,
+  Settings, ShieldCheck, Users, Workflow, X,
 } from "lucide-react";
 import { ROLES, useAuth } from "../lib/auth.jsx";
 import { HomeProvider, useHome } from "../lib/home.jsx";
 import { ThemeToggle } from "../lib/theme.jsx";
-import IncidentWatcher from "./IncidentWatcher.jsx";
+import AlarmCenter from "./AlarmCenter.jsx";
 import { EmptyState, ErrorBox, PageLoader } from "./ui.jsx";
 
 // Пункти меню; roles — хто бачить пункт (якщо не вказано — усі)
@@ -15,6 +15,7 @@ const NAV = [
   { to: "/app", label: "Головна", icon: LayoutGrid, end: true },
   { to: "/app/rooms", label: "Кімнати", icon: DoorOpen, roles: [ROLES.OWNER] },
   { to: "/app/devices", label: "Пристрої", icon: Boxes },
+  { to: "/app/scenarios", label: "Автоматизація", icon: Workflow, roles: [ROLES.OWNER, ROLES.FAMILY] },
   { to: "/app/energy", label: "Енергія", icon: BarChart3, roles: [ROLES.OWNER, ROLES.FAMILY] },
   { to: "/app/events", label: "Журнал подій", icon: ScrollText, roles: [ROLES.OWNER, ROLES.FAMILY] },
   { to: "/app/access", label: "Доступ", icon: Users, roles: [ROLES.OWNER] },
@@ -168,7 +169,6 @@ export default function AppLayout() {
   }, [collapsed]);
   return (
     <HomeProvider>
-      <IncidentWatcher />
       <div className="min-h-screen lg:flex">
         {/* Бічна панель (комп'ютер) */}
         <aside className={`hidden shrink-0 border-r border-slate-200 bg-surface transition-[width] duration-200 lg:block ${collapsed ? "w-[76px]" : "w-64"}`}>
@@ -210,6 +210,7 @@ export default function AppLayout() {
             </div>
             <UserMenu />
           </header>
+          <AlarmCenter />
           <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
             <AppContent />
           </main>

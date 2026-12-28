@@ -3,7 +3,7 @@ import { DoorClosed, Home, ShieldCheck } from "lucide-react";
 import { api } from "../lib/api.js";
 import { useHome } from "../lib/home.jsx";
 import { useToast } from "./Toast.jsx";
-import { Button, ErrorBox, Input, Modal } from "./ui.jsx";
+import { Button, ErrorBox, Modal, PasswordInput } from "./ui.jsx";
 
 // Перемикач режиму будинку. Вхід в «Охорону» і вихід з неї — з PIN-кодом власника
 export const MODES = [
@@ -78,7 +78,7 @@ export default function ModeSwitch({ disabled }) {
       >
         <form onSubmit={(e) => { e.preventDefault(); if (pin.length >= 4) send(pending, pin); }} className="space-y-3">
           <p className="text-sm text-slate-600">Введіть PIN-код власника будинку, щоб змінити режим охорони.</p>
-          <Input label="PIN-код" type="password" inputMode="numeric" autoFocus maxLength={6} value={pin}
+          <PasswordInput label="PIN-код" inputMode="numeric" autoFocus maxLength={6} value={pin}
             onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="••••" />
           <ErrorBox message={error} />
         </form>

@@ -8,10 +8,10 @@ from ..database import SessionLocal
 from ..models import Device
 from .devices import STATE_NORMAL, STATE_ON, STATE_TRIGGERED, latest_telemetry, write_telemetry
 from .events import log_event
+from .scenarios import run_sensor_scenarios, scheduler_tick
 
 TICK_SECONDS = 60                     # як часто працює симулятор
 HEARTBEAT = timedelta(minutes=15)     # неактивні пристрої «звітують» раз на 15 хв
-TRIGGER_RESET = timedelta(minutes=2)  # датчик повертається в «норма» через 2 хв
 
 CRITICAL_SENSORS = {"датчик диму", "датчик чадного газу", "датчик витоку води"}  # FR-06, FR-07
 SECURITY_SENSORS = {"датчик руху", "датчик відкриття"}                           # FR-08
@@ -26,9 +26,6 @@ def simulate_tick():
             last = latest_telemetry(db, device.device_id)
             if last is None:
                 continue
-            if last.state == STATE_TRIGGERED and now - last.recorded_at >= TRIGGER_RESET:
-                write_telemetry(db, device, STATE_NORMAL, last.value, when=now)
-                continue
             active = last.state == STATE_ON
             if not active and now - last.recorded_at < HEARTBEAT:
                 continue
@@ -42,17 +39,34 @@ def simulate_tick():
         db.close()
 
 
+SCHEDULER_SECONDS = 5  # як часто перевіряються розклад сценаріїв і відкладені дії
+
+
 async def run_simulator(stop: asyncio.Event):
-    """Нескінченний цикл, який стартує разом із сервером і зупиняється з ним."""
+    """Нескінченний цикл, який стартує разом із сервером і зупиняється з ним.
+    Кожні 5 с — планувальник сценаріїв, кожні 60 с — генерація телеметрії."""
+    elapsed = TICK_SECONDS  # перший крок симуляції — одразу після старту
     while not stop.is_set():
         try:
-            await asyncio.to_thread(simulate_tick)  # БД — в окремому потоці, щоб не блокувати сервер
+            await asyncio.to_thread(scheduler_tick)
+            if elapsed >= TICK_SECONDS:
+                await asyncio.to_thread(simulate_tick)  # БД — в окремому потоці, щоб не блокувати сервер
+                elapsed = 0
         except Exception as error:
             print("Симулятор: помилка —", error)
         try:
-            await asyncio.wait_for(stop.wait(), timeout=TICK_SECONDS)
+            await asyncio.wait_for(stop.wait(), timeout=SCHEDULER_SECONDS)
         except asyncio.TimeoutError:
-            pass
+            elapsed += SCHEDULER_SECONDS
+
+
+def acknowledge_alarm(db, device: Device, user_id: int):
+    """Користувач підтвердив тривогу: датчик повертається в стан «норма»."""
+    if device.type.category != "датчик":
+        raise ValueError("Підтвердити можна лише тривогу датчика")
+    write_telemetry(db, device, STATE_NORMAL, None)
+    log_event(db, device.home_id, "інцидент", f"Тривогу «{device.name}» ({device.room.name}) підтверджено",
+              device_id=device.device_id, user_id=user_id)
 
 
 def trigger_sensor(db, device: Device):
@@ -73,8 +87,14 @@ def trigger_sensor(db, device: Device):
         incident = False
         text = f"Спрацював «{device.name}» ({device.room.name}), режим «{home.mode}» — без тривоги"
 
+    if not incident:
+        # Не тривога (напр. двері відчинили, коли всі вдома): датчик одразу повертається в норму
+        write_telemetry(db, device, STATE_NORMAL, None, when=datetime.now() + timedelta(seconds=1))
+
     # У режимі «Охорона» сигнал «передається» охоронній компанії (FR-14, імітація)
     alarm = "прийнято" if incident and home.mode == "Охорона" else None
     event = log_event(db, home.home_id, "інцидент", text, device_id=device.device_id,
                       notification_status="доставлено" if incident else None, alarm_status=alarm)
+    db.flush()
+    run_sensor_scenarios(db, device)  # сценарії з тригером «подія датчика»
     return incident, event

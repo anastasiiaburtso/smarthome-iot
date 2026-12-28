@@ -32,14 +32,15 @@ export default function DeviceControls({ device, onChange, canSimulate, compact 
     setBusy(true);
     try {
       const res = await api(`/api/devices/${device.device_id}/simulate`, { method: "POST" });
-      // Повідомляємо IncidentWatcher, що цю подію вже показали (щоб не було дубля)
+      // Повідомляємо центр тривог, що цю подію вже показали (щоб не було дубля)
       window.dispatchEvent(new CustomEvent("incident:seen", { detail: res.event.event_id }));
       toast({
         type: res.incident ? "alert" : "info",
         title: res.incident ? "Тривога!" : "Подію зафіксовано",
         text: res.event.description,
       });
-      onChange?.({ ...device, state: "спрацював" });
+      onChange?.({ ...device, state: res.incident ? "спрацював" : "норма" });
+      window.dispatchEvent(new Event("devices:changed"));
     } catch (e) {
       toast({ type: "error", title: "Помилка", text: e.message });
     } finally {

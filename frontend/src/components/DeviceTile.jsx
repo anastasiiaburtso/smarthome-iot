@@ -67,7 +67,8 @@ export default function DeviceTile({ device, onChange, canSimulate }) {
       const res = await api(`/api/devices/${device.device_id}/simulate`, { method: "POST" });
       window.dispatchEvent(new CustomEvent("incident:seen", { detail: res.event.event_id }));
       toast({ type: res.incident ? "alert" : "info", title: res.incident ? "Тривога!" : "Подію зафіксовано", text: res.event.description });
-      onChange?.({ ...device, state: "спрацював" });
+      onChange?.({ ...device, state: res.incident ? "спрацював" : "норма" });
+      window.dispatchEvent(new Event("devices:changed"));
     } catch (err) {
       toast({ type: "error", title: "Помилка", text: err.message });
     } finally {

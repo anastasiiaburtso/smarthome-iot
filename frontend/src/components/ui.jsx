@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { AlertCircle, Loader2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertCircle, Eye, EyeOff, Loader2, X } from "lucide-react";
 
 // Базові елементи інтерфейсу, які повторно використовуються на всіх сторінках
 
@@ -52,6 +52,27 @@ export function Input({ label, hint, className = "", ...props }) {
   return (
     <Field label={label} hint={hint}>
       <input className={`field ${className}`} {...props} />
+    </Field>
+  );
+}
+
+// Поле пароля з кнопкою «показати / сховати»
+export function PasswordInput({ label, hint, className = "", ...props }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <Field label={label} hint={hint}>
+      <span className="relative block">
+        <input type={visible ? "text" : "password"} className={`field pr-10 ${className}`} {...props} />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          aria-label={visible ? "Сховати введене" : "Показати введене"}
+          title={visible ? "Сховати" : "Показати"}
+          className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 transition hover:text-slate-700"
+        >
+          {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+        </button>
+      </span>
     </Field>
   );
 }

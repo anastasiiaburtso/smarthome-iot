@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Logo } from "../components/Layout.jsx";
-import { Button, Card, ErrorBox, Input } from "../components/ui.jsx";
+import { Button, Card, ErrorBox, Input, PasswordInput } from "../components/ui.jsx";
 import { homePathFor, useAuth } from "../lib/auth.jsx";
 import { ThemeToggle } from "../lib/theme.jsx";
 
@@ -59,7 +59,7 @@ export default function Login() {
     >
       <form onSubmit={submit} className="space-y-4">
         <Input label="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
-        <Input label="Пароль" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordInput label="Пароль" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <ErrorBox message={error} />
         <Button type="submit" className="w-full" loading={loading}>Увійти</Button>
       </form>

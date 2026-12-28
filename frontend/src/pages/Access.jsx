@@ -3,7 +3,7 @@ import { Eye, Gamepad2, Plus, Save, Trash2, UserPlus, Users } from "lucide-react
 import { initials } from "../components/Layout.jsx";
 import { useToast } from "../components/Toast.jsx";
 import {
-  Badge, Button, Card, ConfirmModal, EmptyState, ErrorBox, Input, Modal, PageHeader, PageLoader, Select, Switch,
+  Badge, Button, Card, ConfirmModal, EmptyState, ErrorBox, Input, Modal, PageHeader, PageLoader, PasswordInput, Select, Switch,
 } from "../components/ui.jsx";
 import { api } from "../lib/api.js";
 import { deviceIcon } from "../lib/format.js";
@@ -285,7 +285,7 @@ function AddMemberModal({ open, homeId, onClose, onSaved }) {
           <Input label="Прізвище" required value={form.last_name} onChange={set("last_name")} />
         </div>
         <Input label="Email для входу" type="email" required value={form.email} onChange={set("email")} />
-        <Input label="Тимчасовий пароль" type="text" required minLength={8} value={form.password} onChange={set("password")}
+        <PasswordInput label="Тимчасовий пароль" required minLength={8} value={form.password} onChange={set("password")}
           hint="Мінімум 8 символів. Передайте його члену сім’ї" />
         <div className="grid grid-cols-2 gap-3">
           <Select label="Ким доводиться" value={form.relation} onChange={set("relation")}>

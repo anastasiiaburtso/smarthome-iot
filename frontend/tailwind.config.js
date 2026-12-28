@@ -27,11 +27,13 @@ export default {
         "slide-in": { from: { opacity: 0, transform: "translateY(-8px)" }, to: { opacity: 1, transform: "none" } },
         "fade-in": { from: { opacity: 0 }, to: { opacity: 1 } },
         "pulse-ring": { "0%": { boxShadow: "0 0 0 0 rgb(244 63 94 / .45)" }, "100%": { boxShadow: "0 0 0 12px rgb(244 63 94 / 0)" } },
+        "alarm-blink": { "0%": { opacity: 0 }, "15%": { opacity: 1 }, "30%": { opacity: 0.25 }, "45%": { opacity: 1 } },
       },
       animation: {
         "slide-in": "slide-in .2s ease-out",
         "fade-in": "fade-in .15s ease-out",
         "pulse-ring": "pulse-ring 1.4s ease-out infinite",
+        "alarm-blink": "alarm-blink .9s ease-out",
       },
     },
   },

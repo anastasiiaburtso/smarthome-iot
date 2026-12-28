@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, time
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -187,6 +187,10 @@ class RoomEnergy(BaseModel):
 
 
 class EnergyReport(BaseModel):
+    prev_total_kwh: float
+    change_pct: float | None
+    forecast_month_kwh: float
+    forecast_month_cost_uah: float
     date_from: datetime
     date_to: datetime
     tariff_uah_kwh: float
@@ -278,3 +282,60 @@ class MemberOut(BaseModel):
 
 class PermissionsIn(BaseModel):
     permissions: list[PermissionItem]
+
+
+# ---------- Сценарії автоматизації ----------
+
+ActionType = Literal["увімкнути", "вимкнути", "встановити значення", "замкнути", "відімкнути"]
+
+
+class ScenarioActionIn(BaseModel):
+    device_id: int
+    action: ActionType
+    target_value: float | None = None
+    delay_sec: int = Field(default=0, ge=0, le=3600)
+
+
+class ScenarioIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    trigger_type: Literal["розклад", "подія датчика"]
+    schedule_time: time | None = None
+    schedule_repeat: Literal["щодня", "будні", "вихідні"] | None = None
+    trigger_device_id: int | None = None
+    status: Literal["чернетка", "активний", "вимкнений"] = "активний"
+    actions: list[ScenarioActionIn] = Field(min_length=1, max_length=20)
+
+
+class ScenarioStatusIn(BaseModel):
+    status: Literal["чернетка", "активний", "вимкнений"]
+
+
+class ScenarioActionOut(BaseModel):
+    step_no: int
+    device_id: int
+    device_name: str
+    action: str
+    target_value: float | None
+    delay_sec: int
+
+
+class ScenarioOut(BaseModel):
+    scenario_id: int
+    home_id: int
+    name: str
+    status: str
+    trigger_type: str
+    schedule_time: time | None
+    schedule_repeat: str | None
+    trigger_device_id: int | None
+    trigger_device_name: str | None
+    created_at: datetime
+    activated_at: datetime | None
+    actions: list[ScenarioActionOut]
+
+
+class ScenarioRunOut(BaseModel):
+    executed: int
+    scheduled: int
+    failed: int
+    messages: list[str]

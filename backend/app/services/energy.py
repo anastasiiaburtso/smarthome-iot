@@ -1,3 +1,4 @@
+import calendar
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -51,7 +52,24 @@ def energy_report(db, home: Home, days: int) -> dict:
     room_items = sorted([{"room_name": n, "kwh": round(k, 3), "share_pct": share(k)} for n, k in rooms.items()],
                         key=lambda x: -x["kwh"])
 
+    # Попередній період такої самої тривалості — для порівняння (Δ, %)
+    prev_from = date_from - timedelta(days=days)
+    prev_total = db.scalar(
+        select(func.sum(DeviceTelemetry.energy_kwh))
+        .join(Device, Device.device_id == DeviceTelemetry.device_id)
+        .where(Device.home_id == home.home_id, DeviceTelemetry.recorded_at >= prev_from,
+               DeviceTelemetry.recorded_at < date_from)
+    ) or 0.0
+    change_pct = round((total - prev_total) / prev_total * 100, 1) if prev_total else None
+
+    # Прогноз на поточний місяць: середнє за добу × кількість днів у місяці
+    days_in_month = calendar.monthrange(date_to.year, date_to.month)[1]
+    avg_daily = total / days
+    forecast_kwh = avg_daily * days_in_month
+
     return {
+        "prev_total_kwh": round(prev_total, 3), "change_pct": change_pct,
+        "forecast_month_kwh": round(forecast_kwh, 1), "forecast_month_cost_uah": round(forecast_kwh * tariff, 2),
         "date_from": date_from, "date_to": date_to, "tariff_uah_kwh": tariff,
         "total_kwh": round(total, 3), "cost_uah": round(total * tariff, 2),
         "avg_daily_kwh": round(total / days, 3),

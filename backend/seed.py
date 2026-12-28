@@ -6,8 +6,10 @@ from datetime import datetime, timedelta
 
 from app.constants import ROLE_ADMIN, ROLE_FAMILY, ROLE_OWNER
 from app.database import Base, SessionLocal, engine
+from datetime import time
+
 from app.models import (Device, DevicePermission, DeviceTelemetry, DeviceType, EventLog,
-                        FamilyMember, Home, Owner, Room, User)
+                        FamilyMember, Home, Owner, Room, Scenario, ScenarioAction, User)
 from app.security import hash_password
 from app.services.devices import calc_power, initial_state
 
@@ -104,12 +106,12 @@ def main():
     motion = add(flat, r["Вітальня"], "датчик руху", "Датчик руху", "AQ-MOT-001", "Aqara", "Zigbee")
     add(flat, r["Вітальня"], "датчик диму", "Датчик диму", "XM-SMK-001", "Xiaomi", "Zigbee")
     kitchen_light = add(flat, r["Кухня"], "освітлення", "Світло на кухні", "HUE-KT-001", "Philips Hue", "Zigbee")
-    add(flat, r["Кухня"], "розумна розетка", "Розетка (бойлер)", "TPL-PLG-001", "TP-Link", "Wi-Fi")
+    boiler = add(flat, r["Кухня"], "розумна розетка", "Розетка (бойлер)", "TPL-PLG-001", "TP-Link", "Wi-Fi")
     add(flat, r["Кухня"], "датчик чадного газу", "Датчик CO", "XM-CO-001", "Xiaomi", "Zigbee")
     night = add(flat, r["Спальня"], "освітлення", "Нічник", "YL-BR-001", "Yeelight", "Wi-Fi")
     add(flat, r["Ванна"], "датчик витоку води", "Датчик протікання", "AQ-WTR-001", "Aqara", "Zigbee")
-    add(flat, r["Передпокій"], "замок", "Вхідний замок", "YALE-LCK-001", "Yale", "Z-Wave")
-    add(flat, r["Передпокій"], "датчик відкриття", "Датчик дверей", "AQ-DOR-001", "Aqara", "Zigbee")
+    lock = add(flat, r["Передпокій"], "замок", "Вхідний замок", "YALE-LCK-001", "Yale", "Z-Wave")
+    door = add(flat, r["Передпокій"], "датчик відкриття", "Датчик дверей", "AQ-DOR-001", "Aqara", "Zigbee")
     add(flat, r["Передпокій"], "камера", "Камера біля входу", "EZ-CAM-001", "EZVIZ", "Wi-Fi")
     add(dacha, dr["Вітальня"], "термостат", "Термостат дачі", "TADO-DC-001", "tado°", "Wi-Fi")
     add(dacha, dr["Вітальня"], "освітлення", "Світло дачі", "HUE-DC-001", "Philips Hue", "Zigbee")
@@ -128,6 +130,25 @@ def main():
     for d in (lamp, kitchen_light, night):
         db.add(DevicePermission(user_id=family.user_id, device_id=d.device_id, can_view=True, can_control=True))
     db.add(DevicePermission(user_id=family.user_id, device_id=thermo.device_id, can_view=True, can_control=False))
+
+    # Демо-сценарії автоматизації
+    def scenario(name, status, trigger, actions, **kw):
+        s = Scenario(home_id=flat.home_id, name=name, status=status, trigger_type=trigger,
+                     created_at=now - timedelta(days=20), activated_at=now - timedelta(days=20) if status == "активний" else None, **kw)
+        s.actions = [ScenarioAction(device_id=d.device_id, step_no=i + 1, action=a, target_value=v, delay_sec=delay)
+                     for i, (d, a, v, delay) in enumerate(actions)]
+        db.add(s)
+
+    scenario("Нічний режим", "активний", "розклад", [
+        (lamp, "вимкнути", None, 0), (kitchen_light, "вимкнути", None, 0),
+        (night, "встановити значення", "20", 0), (lock, "замкнути", None, 0), (thermo, "встановити значення", "19", 0),
+    ], schedule_time=time(23, 0), schedule_repeat="щодня")
+    scenario("Повернення додому", "активний", "подія датчика", [
+        (lamp, "увімкнути", None, 0), (thermo, "встановити значення", "21.5", 0), (boiler, "увімкнути", None, 5),
+    ], trigger_device_id=door.device_id)
+    scenario("Відпустка", "вимкнений", "розклад", [
+        (boiler, "вимкнути", None, 0), (thermo, "встановити значення", "16", 0), (lock, "замкнути", None, 0),
+    ], schedule_time=time(8, 0), schedule_repeat="щодня")
 
     db.add_all([
         EventLog(home_id=flat.home_id, user_id=owner_user.user_id, event_type="зміна доступу",

@@ -13,7 +13,7 @@ from ..schemas import (CommandIn, DeviceCreate, DeviceOut, DeviceTypeOut, Device
                        TelemetryPoint)
 from ..services.devices import allowed_actions, apply_action, initial_state, latest_telemetry, write_telemetry
 from ..services.events import event_out, log_event
-from ..services.simulator import trigger_sensor
+from ..services.simulator import acknowledge_alarm, trigger_sensor
 
 router = APIRouter(tags=["Пристрої"])
 
@@ -162,3 +162,15 @@ def simulate_event(device_id: int, user: User = Depends(get_current_user), db: S
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error))
     db.commit()
     return SimulateOut(incident=incident, event=event_out(event))
+
+
+@router.post("/api/devices/{device_id}/acknowledge", response_model=DeviceOut)
+def acknowledge(device_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Підтвердження тривоги: датчик повертається в «норма» (власник або член сім'ї з доступом)."""
+    device, can_control = get_device_for_user(db, device_id, user)
+    try:
+        acknowledge_alarm(db, device, user.user_id)
+    except ValueError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error))
+    db.commit()
+    return device_out(db, device, can_control)

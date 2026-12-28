@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowRight, BarChart3, Boxes, Home, Lightbulb, LightbulbOff, Lock, LogOut, Plus, ShieldAlert,
-  ShieldCheck, Thermometer, Zap,
+  ArrowRight, BarChart3, Boxes, Clock, Home, Lightbulb, LightbulbOff, Lock, LogOut, Play, Plus, Radar, ShieldAlert,
+  ShieldCheck, Thermometer, TrendingDown, TrendingUp, Zap,
 } from "lucide-react";
 import DeviceTile from "../components/DeviceTile.jsx";
 import ModeSwitch from "../components/ModeSwitch.jsx";
+import ScenarioIcon from "../components/ScenarioIcon.jsx";
+import WeatherCard from "../components/WeatherCard.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { Button, Card, EmptyState, ErrorBox, PageLoader } from "../components/ui.jsx";
 import { api } from "../lib/api.js";
 import { ROLES, useAuth } from "../lib/auth.jsx";
 import { fmtMoney, fmtNum, fmtPower, fmtShortDate, fmtTime, isOn } from "../lib/format.js";
 import { useHome } from "../lib/home.jsx";
+import { triggerText } from "../lib/scenarios.js";
 
 function greeting() {
   const h = new Date().getHours();
@@ -42,6 +45,7 @@ export default function Dashboard() {
   const [room, setRoom] = useState(null);
   const [error, setError] = useState("");
   const [bulk, setBulk] = useState("");
+  const [scenarios, setScenarios] = useState([]);
 
   const isOwner = user.role === ROLES.OWNER;
   const analytics = user.role !== ROLES.GUEST;
@@ -57,6 +61,7 @@ export default function Dashboard() {
         ]);
         setEnergy(en);
         setEvents(ev);
+        api(`/api/homes/${home.home_id}/scenarios`).then(setScenarios).catch(() => setScenarios([]));
       }
       setError("");
     } catch (e) {
@@ -69,7 +74,8 @@ export default function Dashboard() {
     setRoom(null);
     load();
     const timer = setInterval(load, 30000); // автооновлення стану раз на 30 с
-    return () => clearInterval(timer);
+    window.addEventListener("devices:changed", load); // напр., тривогу скинули в банері
+    return () => { clearInterval(timer); window.removeEventListener("devices:changed", load); };
   }, [load]);
 
   const replaceDevice = (d) => {
@@ -100,6 +106,19 @@ export default function Dashboard() {
     await load();
     setBulk("");
     toast({ type: "success", title: "Готово", text: `Виконано для ${ok} з ${targets.length} пристроїв` });
+  };
+
+  const runScenario = async (sc) => {
+    setBulk(`sc-${sc.scenario_id}`);
+    try {
+      const r = await api(`/api/scenarios/${sc.scenario_id}/run`, { method: "POST" });
+      toast({ type: r.failed ? "error" : "success", title: `«${sc.name}»`, text: `Виконано ${r.executed}${r.scheduled ? `, відкладено ${r.scheduled}` : ""}${r.failed ? `, помилок ${r.failed}` : ""}` });
+      await load();
+    } catch (e) {
+      toast({ type: "error", title: "Не вдалося запустити", text: e.message });
+    } finally {
+      setBulk("");
+    }
   };
 
   if (!devices && !error) return <PageLoader />;
@@ -168,7 +187,7 @@ export default function Dashboard() {
 
       <ErrorBox message={error} />
 
-      <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:items-start">
         {/* Статус будинку */}
         <div className={`relative flex flex-col overflow-hidden rounded-3xl p-6 text-white ${alarms.length ? "bg-gradient-to-br from-rose-600 to-rose-500" : "bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 dark:from-[#2e1065] dark:via-[#4c1d95] dark:to-[#7c3aed]"}`}>
           <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
@@ -201,6 +220,9 @@ export default function Dashboard() {
           </div>
         </div>
 
+        <div className="flex min-w-0 flex-col gap-5">
+        <WeatherCard address={home.address} devices={all} insideTemp={insideTemp} busy={bulk === "weather"}
+          onAdvice={(a) => runBulk("weather", a.devices, a.action)} />
         {/* Швидке керування */}
         <Card className="p-5">
           <h2 className="font-semibold text-slate-900">Швидке керування</h2>
@@ -217,7 +239,36 @@ export default function Dashboard() {
             ))}
           </div>
         </Card>
+        </div>
       </div>
+
+      {/* Сценарії */}
+      {analytics && scenarios.length > 0 && (
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-slate-900">Сценарії</h2>
+            <Link to="/app/scenarios" className="flex items-center gap-1 text-sm text-brand-700 hover:underline">Усі <ArrowRight className="h-3.5 w-3.5" /></Link>
+          </div>
+          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+            {scenarios.map((sc) => (
+              <div key={sc.scenario_id} className="flex min-w-[230px] items-center gap-3 rounded-2xl border border-slate-200 bg-surface p-3">
+                <ScenarioIcon name={sc.name} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-900">{sc.name}</p>
+                  <p className="flex items-center gap-1 truncate text-xs text-slate-500">
+                    {sc.trigger_type === "розклад" ? <Clock className="h-3 w-3 shrink-0" /> : <Radar className="h-3 w-3 shrink-0" />}
+                    <span className="truncate">{sc.status === "активний" ? triggerText(sc) : "лише вручну"}</span>
+                  </p>
+                </div>
+                <button onClick={() => runScenario(sc)} disabled={!!bulk} aria-label={`Запустити «${sc.name}»`}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white transition hover:bg-brand-700 disabled:opacity-50">
+                  {bulk === `sc-${sc.scenario_id}` ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Play className="h-4 w-4 translate-x-px" />}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Кімнати */}
       {rooms.length > 0 && (
@@ -270,6 +321,17 @@ export default function Dashboard() {
               </div>
               <p className="mt-3 text-3xl font-bold text-slate-900">{fmtNum(today?.kwh, 1)} <span className="text-base font-medium text-slate-500">кВт·год сьогодні</span></p>
               <p className="text-sm text-slate-500">{today ? fmtMoney(today.cost_uah) : ""} · за 7 днів {fmtNum(energy?.total_kwh, 1)} кВт·год</p>
+              {energy && (
+                <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                  {energy.change_pct !== null && (
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium ${energy.change_pct > 0 ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>
+                      {energy.change_pct > 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+                      {energy.change_pct > 0 ? "+" : ""}{fmtNum(energy.change_pct)}% до попер. тижня
+                    </span>
+                  )}
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">прогноз на місяць ≈ {fmtMoney(energy.forecast_month_cost_uah)}</span>
+                </div>
+              )}
               <div className="mt-4 flex h-28 gap-1.5">
                 {(energy?.by_day || []).map((d, i, arr) => (
                   <div key={d.date} className="group flex h-full flex-1 flex-col items-center gap-1">

@@ -15,6 +15,7 @@ import NewHome from "./pages/NewHome.jsx";
 import NotFound from "./pages/NotFound.jsx";
 import Register from "./pages/Register.jsx";
 import Rooms from "./pages/Rooms.jsx";
+import Scenarios from "./pages/Scenarios.jsx";
 import Settings from "./pages/Settings.jsx";
 
 // Захищений маршрут: лише для користувачів, що увійшли, і (за потреби) з певною роллю
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="rooms" element={<RequireAuth roles={[ROLES.OWNER]}><Rooms /></RequireAuth>} />
         <Route path="devices" element={<Devices />} />
         <Route path="devices/:deviceId" element={<DeviceDetail />} />
+        <Route path="scenarios" element={<RequireAuth roles={[ROLES.OWNER, ROLES.FAMILY]}><Scenarios /></RequireAuth>} />
         <Route path="energy" element={<Energy />} />
         <Route path="events" element={<Events />} />
         <Route path="access" element={<RequireAuth roles={[ROLES.OWNER]}><Access /></RequireAuth>} />

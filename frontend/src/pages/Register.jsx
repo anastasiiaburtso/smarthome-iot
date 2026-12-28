@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { Button, ErrorBox, Input } from "../components/ui.jsx";
+import { Button, ErrorBox, Input, PasswordInput } from "../components/ui.jsx";
 import { homePathFor, useAuth } from "../lib/auth.jsx";
 import { AuthShell } from "./Login.jsx";
 
@@ -49,10 +49,10 @@ export default function Register() {
         <Input label="Email" type="email" required autoComplete="username" value={form.email} onChange={set("email")} />
         <Input label="Телефон" required value={form.phone} onChange={set("phone")} hint="Формат: +380XXXXXXXXX" />
         <div className="grid grid-cols-2 gap-3">
-          <Input label="Пароль" type="password" required autoComplete="new-password" value={form.password} onChange={set("password")} />
-          <Input label="Повтор пароля" type="password" required autoComplete="new-password" value={form.password2} onChange={set("password2")} />
+          <PasswordInput label="Пароль" required autoComplete="new-password" value={form.password} onChange={set("password")} />
+          <PasswordInput label="Повтор пароля" required autoComplete="new-password" value={form.password2} onChange={set("password2")} />
         </div>
-        <Input label="PIN-код охорони" type="password" inputMode="numeric" required maxLength={6} value={form.pin}
+        <PasswordInput label="PIN-код охорони" inputMode="numeric" required maxLength={6} value={form.pin}
           onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, "") })}
           hint="4–6 цифр. Потрібен для вмикання та вимикання режиму «Охорона»" />
         <ErrorBox message={error} />
