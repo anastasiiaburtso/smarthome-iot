@@ -87,7 +87,12 @@ def main():
     r = {n: Room(name=n) for n in ["Вітальня", "Кухня", "Спальня", "Ванна", "Передпокій"]}
     flat.rooms.extend(r.values())
     dacha = Home(owner=owner_user.owner, name="Дача", address="смт Брюховичі, вул. Лісова, 3")
-    dr = {n: Room(name=n) for n in ["Вітальня", "Веранда"]}
+    # Дача — двоповерховий будинок із цокольним поверхом (для демонстрації поверхів)
+    dr = {n: Room(name=n, floor=f) for n, f in [
+        ("Котельня", 0), ("Гараж", 0),
+        ("Вітальня", 1), ("Кухня", 1), ("Веранда", 1),
+        ("Спальня", 2), ("Дитяча", 2), ("Ванна", 2),
+    ]}
     dacha.rooms.extend(dr.values())
     db.add_all([flat, dacha])
     db.flush()
@@ -116,6 +121,13 @@ def main():
     add(dacha, dr["Вітальня"], "термостат", "Термостат дачі", "TADO-DC-001", "tado°", "Wi-Fi")
     add(dacha, dr["Вітальня"], "освітлення", "Світло дачі", "HUE-DC-001", "Philips Hue", "Zigbee")
     add(dacha, dr["Веранда"], "освітлення", "Світло на веранді", "HUE-DC-002", "Philips Hue", "Zigbee")
+    add(dacha, dr["Кухня"], "датчик диму", "Датчик диму (дача)", "AQ-SMK-002", "Aqara", "Zigbee")
+    add(dacha, dr["Спальня"], "освітлення", "Світло в спальні", "HUE-DC-003", "Philips Hue", "Zigbee")
+    add(dacha, dr["Дитяча"], "освітлення", "Нічник у дитячій", "HUE-DC-004", "Philips Hue", "Zigbee")
+    add(dacha, dr["Ванна"], "датчик витоку води", "Датчик протікання (дача)", "AQ-WLK-002", "Aqara", "Zigbee")
+    add(dacha, dr["Котельня"], "розумна розетка", "Розетка котла", "TPL-PLG-002", "TP-Link", "Wi-Fi")
+    add(dacha, dr["Гараж"], "замок", "Ворота гаража", "YALE-LCK-002", "Yale", "Z-Wave")
+    add(dacha, dr["Гараж"], "датчик руху", "Датчик руху (гараж)", "AQ-MOT-002", "Aqara", "Zigbee")
     db.flush()
 
     now = datetime.now()

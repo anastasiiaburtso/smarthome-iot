@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api.js";
+import { floorName } from "../lib/floors.js";
 import { Button, ErrorBox, Input, Modal, Select } from "./ui.jsx";
 
 // Форма додавання / редагування пристрою (FR-15: реєстрація за ідентифікатором)
@@ -53,7 +54,7 @@ export default function DeviceFormModal({ open, device, homeId, rooms, onClose, 
         <Input label="Назва" required maxLength={60} value={form.name || ""} onChange={set("name")} placeholder="Напр.: Світло у вітальні" />
         <div className="grid gap-4 sm:grid-cols-2">
           <Select label="Кімната" required value={form.room_id ?? ""} onChange={set("room_id")}>
-            {rooms.map((r) => <option key={r.room_id} value={r.room_id}>{r.name}</option>)}
+            {rooms.map((r) => <option key={r.room_id} value={r.room_id}>{r.name}{rooms.some((x) => x.floor !== rooms[0].floor) ? ` · ${floorName(r.floor)}` : ""}</option>)}
           </Select>
           {!isEdit && (
             <Select label="Тип" required value={form.type_id ?? ""} onChange={set("type_id")}>

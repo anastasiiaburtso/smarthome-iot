@@ -104,6 +104,7 @@ class Room(Base):  # розширення: окрема сутність зам�
     room_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     home_id: Mapped[int] = mapped_column(ForeignKey("home.home_id"))
     name: Mapped[str] = mapped_column(String(40))
+    floor: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")  # 0 — цоколь, -1 — підвал
 
     home: Mapped["Home"] = relationship(back_populates="rooms")
     devices: Mapped[list["Device"]] = relationship(back_populates="room")

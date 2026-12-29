@@ -72,11 +72,13 @@ class ModeChange(BaseModel):
 
 class RoomIn(BaseModel):
     name: str = Field(min_length=1, max_length=40)
+    floor: int = Field(default=1, ge=-2, le=20)  # -2…-1 підвал, 0 цоколь, 1…20 поверхи
 
 
 class RoomOut(BaseModel):
     room_id: int
     name: str
+    floor: int
     device_count: int
 
 
@@ -113,6 +115,7 @@ class DeviceOut(BaseModel):
     home_id: int
     room_id: int
     room_name: str
+    room_floor: int
     type_id: int
     type_name: str
     category: str

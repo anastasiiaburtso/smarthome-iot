@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/homes/{home_id}/rooms", tags=["Кімнати"])
 
 
 def room_out(room: Room) -> RoomOut:
-    return RoomOut(room_id=room.room_id, name=room.name, device_count=len(room.devices))
+    return RoomOut(room_id=room.room_id, name=room.name, floor=room.floor, device_count=len(room.devices))
 
 
 def get_room(db: Session, home_id: int, room_id: int) -> Room:
@@ -30,7 +30,7 @@ def check_unique(home, name: str, exclude_id: int | None = None):
 @router.get("", response_model=list[RoomOut])
 def list_rooms(home_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     home = get_accessible_home(db, home_id, user)
-    return [room_out(r) for r in sorted(home.rooms, key=lambda r: r.name)]
+    return [room_out(r) for r in sorted(home.rooms, key=lambda r: (r.floor, r.name))]
 
 
 @router.post("", response_model=RoomOut, status_code=status.HTTP_201_CREATED)
@@ -39,7 +39,7 @@ def create_room(home_id: int, data: RoomIn, user: User = Depends(get_current_use
     home = get_owned_home(db, home_id, user)
     name = data.name.strip()
     check_unique(home, name)
-    room = Room(home_id=home_id, name=name)
+    room = Room(home_id=home_id, name=name, floor=data.floor)
     db.add(room)
     db.commit()
     return room_out(room)
@@ -53,6 +53,7 @@ def rename_room(home_id: int, room_id: int, data: RoomIn, user: User = Depends(g
     name = data.name.strip()
     check_unique(home, name, exclude_id=room_id)
     room.name = name
+    room.floor = data.floor
     db.commit()
     return room_out(room)
 

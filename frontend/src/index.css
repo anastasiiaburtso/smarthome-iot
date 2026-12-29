@@ -78,3 +78,5 @@
 @keyframes iso-ripple { 0% { transform: translateZ(2px) scale(.35); opacity: .9; } 100% { transform: translateZ(2px) scale(1.25); opacity: 0; } }
 .iso-ripple { animation: iso-ripple 1.6s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .iso-ripple { animation: none; } .iso-pin { transition: none; } }
+.iso-floor-layer { transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .45s ease; }
+@media (prefers-reduced-motion: reduce) { .iso-floor-layer { transition: none; } }

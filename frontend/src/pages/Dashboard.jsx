@@ -47,14 +47,19 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [bulk, setBulk] = useState("");
   const [scenarios, setScenarios] = useState([]);
+  const [roomList, setRoomList] = useState(null);
 
   const isOwner = user.role === ROLES.OWNER;
   const analytics = user.role !== ROLES.GUEST;
 
   const load = useCallback(async () => {
     try {
-      const list = await api(`/api/homes/${home.home_id}/devices`);
+      const [list, roomsData] = await Promise.all([
+        api(`/api/homes/${home.home_id}/devices`),
+        api(`/api/homes/${home.home_id}/rooms`).catch(() => null),
+      ]);
       setDevices(list);
+      setRoomList(roomsData);
       if (analytics) {
         const [en, ev] = await Promise.all([
           api(`/api/homes/${home.home_id}/energy?days=7`),
@@ -84,14 +89,16 @@ export default function Dashboard() {
     if (analytics) api(`/api/homes/${home.home_id}/events?limit=6`).then(setEvents).catch(() => {});
   };
 
+  // Кімнати з поверхами для плану будинку. Власник бачить усі кімнати (навіть порожні),
+  // член сім'ї та гість — лише ті, де є доступні їм пристрої
   const rooms = useMemo(() => {
-    const map = new Map();
-    (devices || []).forEach((d) => {
-      if (!map.has(d.room_id)) map.set(d.room_id, { id: d.room_id, name: d.room_name, list: [] });
-      map.get(d.room_id).list.push(d);
-    });
-    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "uk"));
-  }, [devices]);
+    const list = devices || [];
+    const source = roomList || [...new Map(list.map((d) => [d.room_id, { room_id: d.room_id, name: d.room_name, floor: d.room_floor ?? 1 }])).values()];
+    return source
+      .map((r) => ({ id: r.room_id, name: r.name, floor: r.floor ?? 1, list: list.filter((d) => d.room_id === r.room_id) }))
+      .filter((r) => isOwner || r.list.length > 0)
+      .sort((a, b) => a.floor - b.floor || a.name.localeCompare(b.name, "uk"));
+  }, [devices, roomList, isOwner]);
 
   // Групова дія над кількома пристроями (швидке керування)
   const runBulk = async (key, targets, action, extra) => {

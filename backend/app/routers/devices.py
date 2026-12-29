@@ -22,7 +22,7 @@ def device_out(db: Session, d: Device, can_control: bool) -> DeviceOut:
     """Збирає відповідь: дані пристрою + поточний стан з останньої телеметрії."""
     t = latest_telemetry(db, d.device_id)
     return DeviceOut(
-        device_id=d.device_id, home_id=d.home_id, room_id=d.room_id, room_name=d.room.name,
+        device_id=d.device_id, home_id=d.home_id, room_id=d.room_id, room_name=d.room.name, room_floor=d.room.floor,
         type_id=d.type_id, type_name=d.type.name, category=d.type.category,
         value_unit=d.type.value_unit, external_id=d.external_id, name=d.name,
         manufacturer=d.manufacturer, protocol=d.protocol,

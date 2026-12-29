@@ -5,6 +5,7 @@ import DeviceFormModal from "../components/DeviceFormModal.jsx";
 import { useToast } from "../components/Toast.jsx";
 import { Badge, Button, Card, ConfirmModal, EmptyState, ErrorBox, PageHeader, PageLoader } from "../components/ui.jsx";
 import { api } from "../lib/api.js";
+import { floorName } from "../lib/floors.js";
 import { ROLES, useAuth } from "../lib/auth.jsx";
 import { deviceIcon, fmtNum, fmtPower, stateTone } from "../lib/format.js";
 import { useHome } from "../lib/home.jsx";
@@ -85,7 +86,7 @@ export default function Devices() {
           </div>
           <select className="field w-auto" value={roomFilter} onChange={(e) => setParams(e.target.value ? { room: e.target.value } : {})}>
             <option value="">Усі кімнати</option>
-            {rooms.map((r) => <option key={r.room_id} value={r.room_id}>{r.name}</option>)}
+            {rooms.map((r) => <option key={r.room_id} value={r.room_id}>{r.name}{rooms.some((x) => x.floor !== rooms[0].floor) ? ` · ${floorName(r.floor)}` : ""}</option>)}
           </select>
         </div>
 
