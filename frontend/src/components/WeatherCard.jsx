@@ -38,7 +38,7 @@ export default function WeatherCard({ address, devices, insideTemp, onAdvice, bu
       <div className="flex items-center gap-4">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-600"><Icon className="h-6 w-6" /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-slate-500">Надворі · {weather.city}</p>
+          <p className="text-xs text-slate-500">Надворі · {weather.city} · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="hover:underline">Open-Meteo</a></p>
           <p className="flex items-baseline gap-2">
             <span className="text-2xl font-bold text-slate-900">{Math.round(weather.temperature)}°</span>
             <span className="truncate text-sm text-slate-600">{weather.text}, відчувається як {Math.round(weather.feelsLike)}°</span>

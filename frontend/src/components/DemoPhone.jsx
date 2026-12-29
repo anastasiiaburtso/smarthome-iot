@@ -64,17 +64,26 @@ export default function DemoPhone() {
 
   const update = (id, patch) => setDevices((list) => list.map((d) => (d.id === id ? { ...d, ...patch } : d)));
 
+  // Датчик: плитка стає червоною («Спрацював!»). Тривога тримається до «Скинути»,
+  // а рух у режимі «Вдома» — лише коротка подія без тривоги (датчик сам повертається в норму)
   const tap = (d) => {
-    if (d.kind === "smoke") {
-      setAlert(`Спрацював «${d.name}» (${d.room})`);
+    if (d.kind === "smoke" || (d.kind === "motion" && mode !== "Вдома")) {
+      update(d.id, { triggered: true });
+      setAlert(d.kind === "smoke" ? `Спрацював «${d.name}» (${d.room})` : `Рух у вітальні в режимі «${mode}»`);
       return;
     }
     if (d.kind === "motion") {
-      if (mode === "Вдома") setNote("Рух у вітальні — режим «Вдома», без тривоги");
-      else setAlert(`Рух у вітальні в режимі «${mode}»`);
+      update(d.id, { triggered: true });
+      setTimeout(() => update(d.id, { triggered: false }), 2500);
+      setNote("Рух у вітальні — режим «Вдома», без тривоги");
       return;
     }
     update(d.id, { on: !d.on });
+  };
+
+  const resetAlarm = () => {
+    setAlert(null);
+    setDevices((list) => list.map((d) => ({ ...d, triggered: false })));
   };
 
   const visible = devices.filter((d) => room === "Усі" || d.room === room);
@@ -115,7 +124,7 @@ export default function DemoPhone() {
                 <p className="mt-2 text-[11px] text-white/80">
                   Сповіщення надіслано{mode === "Охорона" ? " · сигнал передано охоронній компанії" : ""}
                 </p>
-                <button onClick={() => setAlert(null)} className="mt-2 w-full rounded-xl bg-white/20 py-1.5 text-xs font-semibold hover:bg-white/30">
+                <button onClick={resetAlarm} className="mt-2 w-full rounded-xl bg-white/20 py-1.5 text-xs font-semibold hover:bg-white/30">
                   Скинути тривогу
                 </button>
               </div>
@@ -164,19 +173,21 @@ export default function DemoPhone() {
                 const active = isSensor ? true : d.kind === "lock" ? true : d.on;
                 const Icon = d.kind === "lock" ? (d.on ? Lock : LockOpen) : ICONS[d.kind];
                 const status = d.kind === "lock" ? (d.on ? "Замкнено" : "Відімкнено")
-                  : isSensor ? "Норма · натисніть"
+                  : isSensor ? (d.triggered ? "Спрацював!" : "Норма · натисніть")
                   : d.kind === "light" ? (d.on ? `Увімк. · ${d.value}%` : "Вимкнено")
                   : d.kind === "thermo" ? (d.on ? `Нагрів до ${d.value.toFixed(1)}°` : "Вимкнено")
                   : d.on ? "Увімкнено" : "Вимкнено";
                 return (
                   <div key={d.id}
-                    className={`rounded-2xl p-2.5 text-left transition ${active && !isSensor ? "bg-surface shadow-md ring-1 ring-slate-200" : "bg-slate-200/60"}`}>
+                    className={`rounded-2xl p-2.5 text-left transition duration-300 ${d.triggered ? "bg-rose-50 ring-2 ring-rose-400 dark:bg-rose-500/15"
+                      : active && !isSensor ? "bg-surface shadow-md ring-1 ring-slate-200" : "bg-slate-200/60"}`}>
                     <button onClick={() => (d.kind === "lock" ? update(d.id, { on: !d.on }) : tap(d))} className="w-full text-left">
-                      <span className={`inline-flex rounded-full p-1.5 transition ${active && !isSensor ? ACCENT[d.kind] : isSensor ? ACCENT[d.kind] : "bg-slate-300/60 text-slate-500"}`}>
+                      <span className={`inline-flex rounded-full p-1.5 transition duration-300 ${d.triggered ? "bg-rose-500 text-white animate-pulse-ring"
+                        : active && !isSensor ? ACCENT[d.kind] : isSensor ? ACCENT[d.kind] : "bg-slate-300/60 text-slate-500"}`}>
                         <Icon className="h-4 w-4" />
                       </span>
                       <p className="mt-1.5 truncate text-xs font-semibold text-slate-900">{d.name}</p>
-                      <p className="truncate text-[10px] text-slate-500">{status}</p>
+                      <p className={`truncate text-[10px] ${d.triggered ? "font-semibold text-rose-600" : "text-slate-500"}`}>{status}</p>
                     </button>
                     {d.kind === "light" && d.on && (
                       <input type="range" min="10" max="100" step="10" value={d.value} aria-label="Яскравість"

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowRight, BarChart3, Boxes, Clock, Home, Lightbulb, LightbulbOff, Lock, LogOut, Play, Plus, Radar, ShieldAlert,
+  ArrowRight, BarChart3, Boxes, Clock, Lightbulb, LightbulbOff, Lock, LogOut, Play, Plus, Radar, ShieldAlert,
   ShieldCheck, Thermometer, TrendingDown, TrendingUp, Zap,
 } from "lucide-react";
 import DeviceTile from "../components/DeviceTile.jsx";
+import HousePlan from "../components/HousePlan.jsx";
 import ModeSwitch from "../components/ModeSwitch.jsx";
 import ScenarioIcon from "../components/ScenarioIcon.jsx";
 import WeatherCard from "../components/WeatherCard.jsx";
@@ -270,24 +271,15 @@ export default function Dashboard() {
         </section>
       )}
 
-      {/* Кімнати */}
+      {/* План будинку з кімнатами */}
       {rooms.length > 0 && (
         <section>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-900">Кімнати</h2>
-            {isOwner && <Link to="/app/rooms" className="flex items-center gap-1 text-sm text-brand-700 hover:underline">Керувати <ArrowRight className="h-3.5 w-3.5" /></Link>}
-          </div>
-          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-5">
-            <RoomCard name="Усі кімнати" icon={Boxes} active={room === null} onClick={() => setRoom(null)}
-              on={all.filter(isOn).length} total={all.length} />
-            {rooms.map((r) => {
-              const th = r.list.find((d) => d.type_name === "термостат" && d.value !== null);
-              return (
-                <RoomCard key={r.id} name={r.name} icon={Home} active={room === r.id} onClick={() => setRoom(room === r.id ? null : r.id)}
-                  on={r.list.filter(isOn).length} total={r.list.length} temp={th?.value} alarm={r.list.some((d) => d.state === "спрацював")} />
-              );
-            })}
-          </div>
+          <HousePlan rooms={rooms} selected={room} onSelect={setRoom} title={home.name} />
+          {isOwner && (
+            <div className="mt-2 text-right">
+              <Link to="/app/rooms" className="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline">Керувати кімнатами <ArrowRight className="h-3.5 w-3.5" /></Link>
+            </div>
+          )}
         </section>
       )}
 
@@ -380,22 +372,5 @@ function StatusValue({ icon: Icon, label, value }) {
       <p className="flex items-center gap-1 truncate text-xs text-white/75"><Icon className="h-3.5 w-3.5 shrink-0" />{label}</p>
       <p className="mt-1 whitespace-nowrap text-2xl font-bold tracking-tight sm:text-3xl 2xl:text-4xl">{value}</p>
     </div>
-  );
-}
-
-function RoomCard({ name, icon: Icon, active, onClick, on, total, temp, alarm }) {
-  return (
-    <button onClick={onClick}
-      className={`min-w-[150px] rounded-2xl p-4 text-left transition ${active ? "bg-brand-600 text-white shadow-glow" : "border border-slate-200 bg-surface hover:border-brand-300"}`}>
-      <div className="flex items-center justify-between">
-        <Icon className={`h-5 w-5 ${active ? "text-white" : "text-brand-600"}`} />
-        {alarm ? <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse-ring" />
-          : on > 0 && <span className={`h-2 w-2 rounded-full ${active ? "bg-white" : "bg-emerald-500"}`} />}
-      </div>
-      <p className={`mt-3 truncate font-semibold ${active ? "text-white" : "text-slate-900"}`}>{name}</p>
-      <p className={`text-xs ${active ? "text-white/80" : "text-slate-500"}`}>
-        {on} з {total} увімкн.{temp !== undefined && temp !== null ? ` · ${fmtNum(temp)}°` : ""}
-      </p>
-    </button>
   );
 }
