@@ -4,12 +4,12 @@
 import random
 from datetime import datetime, timedelta
 
-from app.constants import ROLE_ADMIN, ROLE_FAMILY, ROLE_OWNER
+from app.constants import ROLE_ADMIN, ROLE_FAMILY, ROLE_GUEST, ROLE_OWNER
 from app.database import Base, SessionLocal, engine
 from datetime import time
 
 from app.models import (Device, DevicePermission, DeviceTelemetry, DeviceType, EventLog,
-                        FamilyMember, Home, Owner, Room, Scenario, ScenarioAction, User)
+                        FamilyMember, Guest, Home, Owner, Room, Scenario, ScenarioAction, User)
 from app.security import hash_password
 from app.services.devices import calc_power, initial_state
 
@@ -131,6 +131,21 @@ def main():
         db.add(DevicePermission(user_id=family.user_id, device_id=d.device_id, can_view=True, can_control=True))
     db.add(DevicePermission(user_id=family.user_id, device_id=thermo.device_id, can_view=True, can_control=False))
 
+    # Гості: один з активним доступом на 3 дні, другий — деактивований (можна знову активувати)
+    def guest(login, first, last, purpose, start, end, status, perms):
+        u = make_user(login, "demo12345", first, last, ROLE_GUEST)
+        db.add(u)
+        db.flush()
+        db.add(Guest(user_id=u.user_id, home_id=flat.home_id, access_code=f"G{u.user_id:03d}{random.randint(1000, 9999)}",
+                     purpose=purpose, valid_from=start, valid_to=end, status=status))
+        for d, control in perms:
+            db.add(DevicePermission(user_id=u.user_id, device_id=d.device_id, can_view=True, can_control=control))
+
+    guest("guest@demo.ua", "Олена", "Коваль", "Догляд за котом", now - timedelta(hours=2), now + timedelta(days=3), "активний",
+          [(lamp, True), (kitchen_light, True), (lock, True), (thermo, False)])
+    guest("master@demo.ua", "Ігор", "Мельник", "Ремонт сантехніки", now - timedelta(days=12), now - timedelta(days=11), "скасований",
+          [(kitchen_light, True), (lock, True)])
+
     # Демо-сценарії автоматизації
     def scenario(name, status, trigger, actions, **kw):
         s = Scenario(home_id=flat.home_id, name=name, status=status, trigger_type=trigger,
@@ -167,6 +182,7 @@ def main():
     print("  адмін:      admin@smarthome.ua / admin12345")
     print("  власник:    owner@demo.ua / demo12345 (PIN 1234)")
     print("  член сім’ї: family@demo.ua / demo12345")
+    print("  гість:      guest@demo.ua / demo12345 (доступ на 3 дні; master@demo.ua — деактивований)")
 
 
 if __name__ == "__main__":

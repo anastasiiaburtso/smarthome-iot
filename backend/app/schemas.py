@@ -31,6 +31,8 @@ class UserOut(BaseModel):
     last_name: str
     role: str
     is_active: bool
+    access_until: datetime | None = None   # лише для гостя: до коли діє доступ
+    access_minutes_left: int | None = None  # лише для гостя: скільки хвилин лишилося
 
 
 # ---------- Будинки ----------
@@ -339,3 +341,45 @@ class ScenarioRunOut(BaseModel):
     scheduled: int
     failed: int
     messages: list[str]
+
+
+# ---------- Гостьовий доступ ----------
+
+MAX_GUEST_MINUTES = 366 * 24 * 60  # не довше року
+
+
+class GuestCreate(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=64)
+    first_name: str = Field(min_length=1, max_length=60)
+    last_name: str = Field(min_length=1, max_length=60)
+    purpose: str = Field(min_length=1, max_length=100)
+    duration_minutes: int = Field(ge=5, le=MAX_GUEST_MINUTES)
+    permissions: list[PermissionItem] = []
+
+
+class GuestUpdate(BaseModel):
+    purpose: str | None = Field(default=None, min_length=1, max_length=100)
+    first_name: str | None = Field(default=None, min_length=1, max_length=60)
+    last_name: str | None = Field(default=None, min_length=1, max_length=60)
+
+
+class GuestActivate(BaseModel):
+    duration_minutes: int = Field(ge=5, le=MAX_GUEST_MINUTES)
+
+
+class GuestOut(BaseModel):
+    guest_id: int
+    user_id: int
+    login: str
+    first_name: str
+    last_name: str
+    purpose: str
+    access_code: str
+    valid_from: datetime
+    valid_to: datetime
+    status: str            # як збережено в БД: активний / скасований / завершений
+    state: str             # фактичний стан: діє / очікує / закінчився / деактивовано
+    minutes_left: int      # скільки хвилин лишилося (0, якщо не діє)
+    is_active: bool
+    permissions: list[PermissionItem]

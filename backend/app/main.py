@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from . import models  # noqa: F401 — реєструє таблиці в Base
 from .database import Base, SessionLocal, engine
-from .routers import access, admin, auth, devices, energy, events, homes, rooms, scenarios
+from .routers import access, admin, auth, devices, energy, events, guests, homes, rooms, scenarios
 from .services.simulator import run_simulator
 
 
@@ -55,5 +55,5 @@ def root():
 
 
 # Кожен роутер підключається рівно один раз
-for module in (auth, homes, rooms, devices, scenarios, events, energy, access, admin):
+for module in (auth, homes, rooms, devices, scenarios, events, energy, access, guests, admin):
     app.include_router(module.router)

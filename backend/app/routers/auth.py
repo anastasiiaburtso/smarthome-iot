@@ -3,12 +3,13 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..constants import ROLE_OWNER
+from ..constants import ROLE_GUEST, ROLE_OWNER
 from ..database import get_db
 from ..deps import get_current_user
-from ..models import Owner, User
+from ..models import Guest, Owner, User
 from ..schemas import RegisterIn, TokenOut, UserOut
 from ..security import create_access_token, hash_password, verify_password
+from ..services.guests import STATE_DISABLED, STATE_EXPIRED, STATE_PENDING, guest_state, minutes_left
 
 router = APIRouter(prefix="/api/auth", tags=["Авторизація"])
 
@@ -42,9 +43,25 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Невірний email або пароль")
     if not user.is_active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Обліковий запис заблоковано")
+    if user.role == ROLE_GUEST:
+        # Гість входить лише тоді, коли власник активував доступ і термін ще діє
+        guest = db.scalar(select(Guest).where(Guest.user_id == user.user_id))
+        state = guest_state(guest) if guest else STATE_DISABLED
+        if state == STATE_DISABLED:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Гостьовий доступ деактивовано власником будинку")
+        if state == STATE_EXPIRED:
+            raise HTTPException(status.HTTP_403_FORBIDDEN,
+                                f"Термін гостьового доступу закінчився {guest.valid_to:%d.%m.%Y о %H:%M}")
+        if state == STATE_PENDING:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Гостьовий доступ почне діяти {guest.valid_from:%d.%m.%Y о %H:%M}")
     return TokenOut(access_token=create_access_token(user.user_id, user.role), role=user.role)
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: User = Depends(get_current_user)):
-    return user
+def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    out = UserOut.model_validate(user)
+    if user.role == ROLE_GUEST:
+        guest = db.scalar(select(Guest).where(Guest.user_id == user.user_id))
+        out.access_until = guest.valid_to if guest else None
+        out.access_minutes_left = minutes_left(guest) if guest else 0
+    return out

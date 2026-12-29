@@ -9,6 +9,7 @@ import { ThemeToggle } from "../lib/theme.jsx";
 const DEMO = [
   { label: "Власник", email: "owner@demo.ua", password: "demo12345" },
   { label: "Член сім’ї", email: "family@demo.ua", password: "demo12345" },
+  { label: "Гість", email: "guest@demo.ua", password: "demo12345" },
   { label: "Адмін", email: "admin@smarthome.ua", password: "admin12345" },
 ];
 

@@ -8,6 +8,7 @@ import { ROLES, useAuth } from "../lib/auth.jsx";
 import { HomeProvider, useHome } from "../lib/home.jsx";
 import { ThemeToggle } from "../lib/theme.jsx";
 import AlarmCenter from "./AlarmCenter.jsx";
+import GuestBanner from "./GuestBanner.jsx";
 import { EmptyState, ErrorBox, PageLoader } from "./ui.jsx";
 
 // Пункти меню; roles — хто бачить пункт (якщо не вказано — усі)
@@ -149,7 +150,7 @@ function AppContent() {
     if (user.role === ROLES.OWNER) return <Navigate to="/app/new-home" replace />;
     return (
       <EmptyState icon={Home} title="Немає доступного будинку"
-        text="Ваш доступ ще не налаштовано або термін дії завершився. Зверніться до власника будинку." />
+        text={user.role === ROLES.GUEST ? "Термін гостьового доступу закінчився або власник його деактивував. Попросіть власника активувати доступ знову." : "Ваш доступ ще не налаштовано. Зверніться до власника будинку."} />
     );
   }
   if (!home && !onWizard) return <PageLoader />;
@@ -211,6 +212,7 @@ export default function AppLayout() {
             <UserMenu />
           </header>
           <AlarmCenter />
+          <GuestBanner />
           <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
             <AppContent />
           </main>
