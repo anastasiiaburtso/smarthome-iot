@@ -25,7 +25,7 @@ function greeting() {
   return "Доброго вечора";
 }
 
-// Кличний відмінок для привітання: Анастасія → Анастасіє, Оля → Олю, Олена → Олено
+// Кличний відмінок для привітання: Ірина → Ірино, Оля → Олю, Наталія → Наталіє
 function vocative(name = "") {
   if (name.endsWith("ія")) return `${name.slice(0, -1)}є`;
   if (name.endsWith("я")) return `${name.slice(0, -1)}ю`;

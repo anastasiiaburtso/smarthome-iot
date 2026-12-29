@@ -15,7 +15,7 @@ const DEMO = [
 
 export function AuthShell({ title, subtitle, children, footer }) {
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-brand-50 to-slate-50 px-4 py-10">
+    <div className="relative flex min-h-[100dvh] flex-col items-center justify-start bg-gradient-to-b from-brand-50 to-slate-50 px-4 pb-10 pt-[9vh] sm:justify-center sm:py-10">
       <ThemeToggle className="absolute right-4 top-4" />
       <Logo className="mb-6" />
       <Card className="w-full max-w-md rounded-3xl p-6 sm:p-8">

@@ -108,7 +108,7 @@ export default function DemoPhone() {
                 <p className="text-lg font-bold text-slate-900">Привіт! 👋</p>
                 <p className="text-xs text-slate-500">Квартира · Львів</p>
               </div>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">АБ</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">ІТ</span>
             </div>
 
             {/* Стан будинку або тривога */}

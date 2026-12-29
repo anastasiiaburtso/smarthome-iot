@@ -80,3 +80,7 @@
 @media (prefers-reduced-motion: reduce) { .iso-ripple { animation: none; } .iso-pin { transition: none; } }
 .iso-floor-layer { transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .45s ease; }
 @media (prefers-reduced-motion: reduce) { .iso-floor-layer { transition: none; } }
+
+/* Плавна прокрутка до розділів лендингу з урахуванням липкої шапки */
+html { scroll-behavior: smooth; }
+section[id] { scroll-margin-top: 6.5rem; }

@@ -78,7 +78,7 @@ def main():
     db.add(make_user("admin@smarthome.ua", "admin12345", "Адміністратор", "Платформи", ROLE_ADMIN))
     db.flush()
 
-    owner_user = make_user("owner@demo.ua", "demo12345", "Анастасія", "Бурцьо", ROLE_OWNER)
+    owner_user = make_user("owner@demo.ua", "demo12345", "Ірина", "Ткаченко", ROLE_OWNER)
     owner_user.owner = Owner(phone="+380501234567", pin_code_hash=hash_password("1234"))
     db.add(owner_user)
     db.flush()
@@ -135,10 +135,10 @@ def main():
         db.add_all(history(d, now))
 
     # Член сім'ї: світло — керування, термостат — лише перегляд
-    family = make_user("family@demo.ua", "demo12345", "Марко", "Бурцьо", ROLE_FAMILY)
+    family = make_user("family@demo.ua", "demo12345", "Андрій", "Ткаченко", ROLE_FAMILY)
     db.add(family)
     db.flush()
-    db.add(FamilyMember(user_id=family.user_id, home_id=flat.home_id, relation="брат"))
+    db.add(FamilyMember(user_id=family.user_id, home_id=flat.home_id, relation="чоловік"))
     for d in (lamp, kitchen_light, night):
         db.add(DevicePermission(user_id=family.user_id, device_id=d.device_id, can_view=True, can_control=True))
     db.add(DevicePermission(user_id=family.user_id, device_id=thermo.device_id, can_view=True, can_control=False))
@@ -180,7 +180,7 @@ def main():
     db.add_all([
         EventLog(home_id=flat.home_id, user_id=owner_user.user_id, event_type="зміна доступу",
                  occurred_at=now - timedelta(days=10), result="успіх",
-                 description="Надано доступ члену сім’ї: Марко Бурцьо"),
+                 description="Надано доступ члену сім’ї: Андрій Ткаченко"),
         EventLog(home_id=flat.home_id, device_id=motion.device_id, event_type="інцидент",
                  occurred_at=now - timedelta(days=2), result="успіх", notification_status="доставлено",
                  description="Спрацював датчик руху у вітальні (режим «Немає вдома»)"),

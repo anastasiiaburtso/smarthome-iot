@@ -78,6 +78,12 @@ export default function Landing() {
             )}
           </div>
         </div>
+        {/* Навігація на телефоні: рядок посилань під шапкою */}
+        <nav className="flex justify-center gap-1 overflow-x-auto border-t border-slate-200/70 px-4 py-2 text-sm text-slate-600 [scrollbar-width:none] md:hidden">
+          {[["#demo", "Демо"], ["#features", "Можливості"], ["#devices", "Пристрої"], ["#how", "Як почати"]].map(([href, label]) => (
+            <a key={href} href={href} className="shrink-0 rounded-full px-3 py-1 hover:bg-slate-100 hover:text-slate-900">{label}</a>
+          ))}
+        </nav>
       </header>
 
       {/* Головний блок з живим демо */}
@@ -86,10 +92,10 @@ export default function Landing() {
         <div className="pointer-events-none absolute -left-40 top-40 h-[360px] w-[360px] rounded-full bg-brand-300/20 blur-3xl" />
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-12 lg:grid-cols-[1fr_auto] lg:pt-20">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">
+            <span className="hidden items-center gap-2 rounded-full border border-brand-200 bg-brand-50 sm:inline-flex px-3 py-1 text-xs font-medium text-brand-700">
               <span className="h-1.5 w-1.5 rounded-full bg-brand-500" /> SmartHome IoT MS · вебзастосунок
             </span>
-            <h1 className="mt-5 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-6xl">
+            <h1 className="text-4xl sm:mt-5 font-extrabold tracking-tight text-slate-900 sm:text-6xl">
               Розумний дім.<br />
               <span className="bg-gradient-to-r from-brand-600 to-brand-400 bg-clip-text text-transparent">Просто під контролем.</span>
             </h1>
@@ -104,7 +110,7 @@ export default function Landing() {
             <div className="mt-10 flex items-start gap-3 rounded-2xl border border-dashed border-brand-300 bg-brand-50/60 p-4 lg:max-w-md">
               <MousePointerClick className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
               <p className="text-sm text-slate-700">
-                <b className="font-semibold text-slate-900">Це не скріншот.</b> Телефон праворуч — живе демо:
+                <b className="font-semibold text-slate-900">Це не скріншот.</b> Телефон <span className="lg:hidden">нижче</span><span className="hidden lg:inline">праворуч</span> — живе демо:
                 вмикайте світло, змінюйте температуру, ставте будинок на охорону й натисніть на датчик диму.
               </p>
             </div>
@@ -205,11 +211,8 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="border-t border-slate-200/70 py-8">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 text-sm text-slate-500">
-          <Logo subtitle={false} />
-          <p>© 2026 SmartHome IoT MS. Усі права захищено.</p>
-        </div>
+      <footer className="border-t border-slate-200/70 px-6 py-8 text-center text-sm text-slate-500">
+        © 2026 SmartHome IoT MS. Усі права захищено.
       </footer>
     </div>
   );
