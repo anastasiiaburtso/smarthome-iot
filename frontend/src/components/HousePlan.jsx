@@ -201,21 +201,30 @@ export default function HousePlan({ rooms, selected, onSelect, title, embedded =
                             {["top", "bottom", "left", "right"].filter((side) => back[side]).map((side) => (
                               <Edge key={side} side={side} up size={14} style={{ background: side === "top" || side === "bottom" ? "rgb(196 181 253 / .7)" : "rgb(167 139 250 / .7)" }} />
                             ))}
-                            {isActive && info.lights && !info.alarm && (
-                              <span className="iso-glow pointer-events-none absolute left-1/2 top-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/60 blur-xl" />
-                            )}
-                            {/* Хвилі тривоги: окреме коло для кожного датчика, що спрацював */}
-                            {info.alarms > 0 && ripplePositions(info.alarms).map(([x, y], k) => (
-                              <span key={k} className="pointer-events-none absolute" style={{ left: `${x}%`, top: `${y}%` }}>
-                                <span className={`iso-ring iso-ripple absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-rose-500 ${info.alarms > 1 ? "h-20 w-20" : "h-32 w-32"}`}
-                                  style={{ animationDelay: `${k * 0.4}s` }} />
-                                <span className="iso-ring absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500 shadow-[0_0_12px_rgb(244_63_94)]" />
+                            {/* Світло й тривоги — у власному «шарі» кімнати, обрізаному її межами */}
+                            {(info.alarms > 0 || (isActive && info.lights)) && (
+                              <span className="pointer-events-none absolute inset-0 overflow-hidden" style={{ transform: "translateZ(1px)" }}>
+                                {isActive && info.lights && !info.alarm && (
+                                  <span className="absolute left-1/2 top-1/2 h-28 w-28 rounded-full bg-amber-300/60 blur-xl" style={{ margin: "-56px 0 0 -56px" }} />
+                                )}
+                                {/* Хвилі тривоги: окреме коло навколо кожного датчика, що спрацював */}
+                                {ripplePositions(info.alarms).slice(0, info.alarms).map(([x, y], k) => {
+                                  const size = info.alarms > 1 ? 64 : 96;
+                                  return (
+                                    <span key={k} className="absolute h-0 w-0" style={{ left: `${x}%`, top: `${y}%` }}>
+                                      <span className="iso-ripple absolute rounded-full border-[3px] border-rose-500"
+                                        style={{ width: size, height: size, left: -size / 2, top: -size / 2, animationDelay: `${k * 0.4}s` }} />
+                                      <span className="absolute h-3 w-3 rounded-full bg-rose-500 shadow-[0_0_12px_rgb(244_63_94)]" style={{ left: -6, top: -6 }} />
+                                    </span>
+                                  );
+                                })}
                               </span>
-                            ))}
+                            )}
                             {/* Табличка над кімнатою — лише на вибраному поверсі */}
                             {isActive && (
                               <span className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0">
-                                <span className="iso-pin absolute flex -translate-x-1/2 -translate-y-full flex-col items-center">
+                                <span className="iso-pin absolute left-0 top-0">
+                                <span className="absolute left-0 top-0 flex -translate-x-1/2 -translate-y-full flex-col items-center">
                                   <span className={`flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[13px] font-semibold shadow-lg ring-1 ${
                                     info.alarm ? "bg-rose-600 text-white ring-rose-700"
                                       : sel ? "bg-brand-600 text-white ring-brand-700" : "bg-surface text-slate-900 ring-slate-200"}`}>
@@ -225,8 +234,9 @@ export default function HousePlan({ rooms, selected, onSelect, title, embedded =
                                     {info.lights && !info.alarm && <Lightbulb className={`h-3.5 w-3.5 ${sel ? "text-amber-200" : "text-amber-500"}`} />}
                                     {info.temp !== null && <span className={`text-xs font-medium ${info.alarm || sel ? "text-white/80" : "text-slate-500"}`}>{fmtNum(info.temp)}°</span>}
                                   </span>
-                                  <span className={`h-3 w-0.5 ${info.alarm ? "bg-rose-600" : sel ? "bg-brand-600" : "bg-slate-300"}`} />
-                                  <span className={`h-1.5 w-1.5 rounded-full ${info.alarm ? "bg-rose-600" : sel ? "bg-brand-600" : "bg-slate-400"}`} />
+                                  <span className={`iso-stem w-0.5 ${info.alarm ? "bg-rose-600" : sel ? "bg-brand-600" : "bg-slate-300"}`} />
+                                  <span className={`-mb-[3px] h-1.5 w-1.5 rounded-full ${info.alarm ? "bg-rose-600" : sel ? "bg-brand-600" : "bg-slate-400"}`} />
+                                </span>
                                 </span>
                               </span>
                             )}

@@ -78,14 +78,16 @@
 .iso-wall-left { transform-origin: left; transform: rotateY(-90deg); }
 .iso-slab-front { transform-origin: bottom; transform: rotateX(-90deg); }
 .iso-slab-right { transform-origin: right; transform: rotateY(90deg); }
-.iso-pin { transform: translateZ(var(--lift, 26px)) rotateZ(calc(-1 * var(--rz))) rotateX(calc(-1 * var(--rx))); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
-.iso-room:hover .iso-pin, .iso-room[aria-pressed="true"] .iso-pin { --lift: 46px; }
+/* табличка «стоїть» у центрі кімнати й завжди повернута до глядача; ніжка торкається підлоги */
+.iso-pin { transform-origin: 0 0; transform: rotateZ(calc(-1 * var(--rz))) rotateX(calc(-1 * var(--rx))); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.iso-stem { height: 22px; transition: height .35s cubic-bezier(.2,.8,.2,1); }
+.iso-room:hover .iso-stem, .iso-room[aria-pressed="true"] .iso-stem { height: 40px; }
 .iso-floor { transition: background-color .35s, box-shadow .35s, opacity .35s; }
 .iso-glow { transform: translateZ(1px); }
 .iso-ring { transform: translateZ(2px); }
-@keyframes iso-ripple { 0% { transform: translateZ(2px) scale(.35); opacity: .9; } 100% { transform: translateZ(2px) scale(1.25); opacity: 0; } }
+@keyframes iso-ripple { 0% { transform: scale(.3); opacity: .9; } 100% { transform: scale(1.15); opacity: 0; } }
 .iso-ripple { animation: iso-ripple 1.6s ease-out infinite; }
-@media (prefers-reduced-motion: reduce) { .iso-ripple { animation: none; } .iso-pin { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .iso-ripple { animation: none; } .iso-pin, .iso-stem { transition: none; } }
 .iso-floor-layer { transition: transform .6s cubic-bezier(.2,.8,.2,1), opacity .45s ease; }
 @media (prefers-reduced-motion: reduce) { .iso-floor-layer { transition: none; } }
 
