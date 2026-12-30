@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Bath, BedDouble, Boxes, Car, ChevronDown, ChevronUp, CookingPot, DoorOpen, Flame, Hand, Home, Lightbulb, RotateCcw, RotateCw,
-  Sofa, Thermometer, TreePine, TriangleAlert, X,
+  Sofa, TreePine, TriangleAlert, X,
 } from "lucide-react";
 import { deviceIcon, fmtNum, isOn } from "../lib/format.js";
 import { floorName, floorShort } from "../lib/floors.js";

@@ -277,7 +277,7 @@ export default function Dashboard() {
                   {energy.change_pct !== null && (
                     <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium ${energy.change_pct > 0 ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>
                       {energy.change_pct > 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
-                      {energy.change_pct > 0 ? "+" : ""}{fmtNum(energy.change_pct)}% до попер. тижня
+                      {energy.change_pct > 0 ? "+" : ""}{fmtNum(energy.change_pct)}% за добу до попер. тижня
                     </span>
                   )}
                   <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">прогноз на місяць ≈ {fmtMoney(energy.forecast_month_cost_uah)}</span>

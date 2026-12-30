@@ -41,9 +41,10 @@ export default function Energy() {
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <Stat icon={Zap} label="Спожито за період" value={`${fmtNum(data.total_kwh, 2)} кВт·год`}
               hint={data.change_pct === null ? "немає даних за попередній період"
-                : `${data.change_pct > 0 ? "▲ +" : "▼ "}${fmtNum(data.change_pct)}% до попередніх ${days} дн. (${fmtNum(data.prev_total_kwh, 1)})`} />
+                : `${data.change_pct > 0 ? "▲ +" : "▼ "}${fmtNum(data.change_pct)}% за добу до попередніх ${days} дн.`} />
             <Stat icon={Coins} label="Вартість" value={fmtMoney(data.cost_uah)} tone="amber" />
-            <Stat icon={CalendarDays} label="Середнє за добу" value={`${fmtNum(data.avg_daily_kwh, 2)} кВт·год`} tone="blue" />
+            <Stat icon={CalendarDays} label="Середнє за добу" value={`${fmtNum(data.avg_daily_kwh, 2)} кВт·год`} tone="blue"
+              hint={`за ${data.full_days} повн. дн. (без сьогодні)`} />
             <Stat icon={TrendingUp} label="Максимум за добу" value={`${fmtNum(data.max_day?.kwh, 2)} кВт·год`}
               hint={data.max_day ? `${fmtShortDate(data.max_day.date)} · мінімум ${fmtNum(data.min_day?.kwh, 2)}` : ""} tone="violet" />
           </div>
@@ -55,17 +56,17 @@ export default function Energy() {
                 {data.change_pct > 0 ? <TrendingUp className="h-5 w-5" /> : <TrendingDown className="h-5 w-5" />}
               </span>
               <div>
-                <p className="text-sm text-slate-500">Порівняно з попереднім періодом</p>
+                <p className="text-sm text-slate-500">Середнє за добу порівняно з попереднім періодом</p>
                 <p className="font-semibold text-slate-900">
                   {data.change_pct === null ? "—" : `${data.change_pct > 0 ? "більше на " : "менше на "}${fmtNum(Math.abs(data.change_pct))}%`}
-                  <span className="font-normal text-slate-500"> · {fmtNum(data.prev_total_kwh, 1)} → {fmtNum(data.total_kwh, 1)} кВт·год</span>
+                  <span className="font-normal text-slate-500"> · {fmtNum(data.prev_total_kwh / days, 2)} → {fmtNum(data.avg_daily_kwh, 2)} кВт·год/добу</span>
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-3">
               <span className="rounded-xl bg-brand-50 p-2.5 text-brand-600"><CalendarClock className="h-5 w-5" /></span>
               <div>
-                <p className="text-sm text-slate-500">Прогноз на поточний місяць (середнє × днів у місяці)</p>
+                <p className="text-sm text-slate-500">Прогноз на поточний місяць (середнє за повну добу × днів у місяці)</p>
                 <p className="font-semibold text-slate-900">≈ {fmtNum(data.forecast_month_kwh, 0)} кВт·год · {fmtMoney(data.forecast_month_cost_uah)}</p>
               </div>
             </div>

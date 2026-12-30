@@ -194,6 +194,7 @@ class RoomEnergy(BaseModel):
 class EnergyReport(BaseModel):
     prev_total_kwh: float
     change_pct: float | None
+    full_days: int
     forecast_month_kwh: float
     forecast_month_cost_uah: float
     date_from: datetime

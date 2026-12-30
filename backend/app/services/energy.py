@@ -52,29 +52,36 @@ def energy_report(db, home: Home, days: int) -> dict:
     room_items = sorted([{"room_name": n, "kwh": round(k, 3), "share_pct": share(k)} for n, k in rooms.items()],
                         key=lambda x: -x["kwh"])
 
-    # Попередній період такої самої тривалості — для порівняння (Δ, %)
+    # Середнє за добу рахуємо лише за ПОВНІ дні: сьогоднішній день ще не закінчився
+    # і занизив би середнє та прогноз. Якщо повних днів у періоді немає (days = 1) — беремо те, що є.
+    full_days = day_items[:-1] or day_items
+    avg_daily = sum(d["kwh"] for d in full_days) / len(full_days)
+
+    # Попередній період такої самої тривалості — для порівняння середнього за добу (Δ, %)
     prev_from = date_from - timedelta(days=days)
-    prev_total = db.scalar(
-        select(func.sum(DeviceTelemetry.energy_kwh))
+    prev_total, prev_days = db.execute(
+        select(func.sum(DeviceTelemetry.energy_kwh), func.count(func.distinct(func.date(DeviceTelemetry.recorded_at))))
         .join(Device, Device.device_id == DeviceTelemetry.device_id)
         .where(Device.home_id == home.home_id, DeviceTelemetry.recorded_at >= prev_from,
                DeviceTelemetry.recorded_at < date_from)
-    ) or 0.0
-    change_pct = round((total - prev_total) / prev_total * 100, 1) if prev_total else None
+    ).one()
+    prev_total = prev_total or 0.0
+    prev_avg = prev_total / days
+    # Порівнюємо, лише якщо даних за попередній період достатньо (хоча б половина днів)
+    change_pct = round((avg_daily - prev_avg) / prev_avg * 100, 1) if prev_avg and prev_days >= days / 2 else None
 
-    # Прогноз на поточний місяць: середнє за добу × кількість днів у місяці
+    # Прогноз на поточний місяць: середнє за повну добу × кількість днів у місяці
     days_in_month = calendar.monthrange(date_to.year, date_to.month)[1]
-    avg_daily = total / days
     forecast_kwh = avg_daily * days_in_month
 
     return {
-        "prev_total_kwh": round(prev_total, 3), "change_pct": change_pct,
+        "prev_total_kwh": round(prev_total, 3), "change_pct": change_pct, "full_days": len(full_days),
         "forecast_month_kwh": round(forecast_kwh, 1), "forecast_month_cost_uah": round(forecast_kwh * tariff, 2),
         "date_from": date_from, "date_to": date_to, "tariff_uah_kwh": tariff,
         "total_kwh": round(total, 3), "cost_uah": round(total * tariff, 2),
-        "avg_daily_kwh": round(total / days, 3),
-        "max_day": max(day_items, key=lambda x: x["kwh"]) if day_items else None,
-        "min_day": min(day_items, key=lambda x: x["kwh"]) if day_items else None,
+        "avg_daily_kwh": round(avg_daily, 3),
+        "max_day": max(full_days, key=lambda x: x["kwh"]) if full_days else None,
+        "min_day": min(full_days, key=lambda x: x["kwh"]) if full_days else None,
         "by_day": day_items, "by_device": device_items, "by_room": room_items,
     }
 

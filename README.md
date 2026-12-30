@@ -14,10 +14,10 @@
 - будинки, кімнати, пристрої, телеметрія, симулятор датчиків;
 - режими «Вдома / Немає вдома / Охорона» (PIN), тривоги з підтвердженням («Скинути»), банер з почерговим показом тривог;
 - сценарії автоматизації: за розкладом, за подією датчика, вручну; кроки з затримкою;
-- енергоаналітика: E = Σ P·Δt, вартість, порівняння з попереднім періодом, прогноз на місяць;
+- енергоаналітика: E = Σ P·Δt, вартість, порівняння з попереднім періодом, прогноз на місяць (за повними днями);
 - погода за містом будинку (Open-Meteo, без ключа) з порадами; вологість у приміщенні (датчик клімату);
 - гостьовий доступ: термін від 5 хвилин до року, деактивація без видалення та повторна активація;
-- ізометричний план будинку з поверхами (перемикання поверхів, поворот перетягуванням);
+- ізометричний план будинку з поверхами (перемикання поверхів, обертання на 360°);
 - журнал подій, світла й темна теми.
 
 ## Вимоги
@@ -55,13 +55,41 @@ npm run dev
 
 ## Структура бекенду
 ```
-backend/app/
-├── main.py          — запуск, CORS, симулятор
-├── database.py      — підключення SQLite
-├── models.py        — 13 таблиць (ER-модель)
-├── schemas.py       — формати запитів/відповідей
-├── security.py      — bcrypt, JWT
-├── deps.py          — поточний користувач, перевірка прав
-├── routers/         — auth, homes, rooms, devices, events, energy, access, admin
-└── services/        — devices, simulator, energy, events
+backend/
+├── requirements.txt — залежності Python
+├── seed.py          — демо-дані (видаляє наявні дані!)
+└── app/
+    ├── main.py          — запуск, CORS, міграція, симулятор і планувальник
+    ├── database.py      — підключення SQLite
+    ├── models.py        — 13 таблиць (ER-модель)
+    ├── schemas.py       — формати запитів/відповідей (Pydantic)
+    ├── security.py      — bcrypt, JWT
+    ├── constants.py     — ролі користувачів
+    ├── deps.py          — поточний користувач, перевірка прав
+    ├── routers/         — auth, homes, rooms, devices, scenarios, events, energy, access, guests, admin
+    └── services/        — devices, simulator, scenarios, energy, events, guests
 ```
+
+## Структура фронтенду
+```
+frontend/src/
+├── main.jsx, App.jsx — точка входу, маршрути
+├── lib/              — api, auth, home, theme, format, weather, scenarios, floors, duration
+├── components/       — Layout, HousePlan, DeviceTile, AlarmCenter, WeatherCard, GuestsPanel, ui …
+└── pages/            — Landing, Login, Register, Dashboard, Rooms, Devices, DeviceDetail,
+                        Scenarios, Energy, Events, Access, Settings, Admin, NewHome
+```
+
+## Перенесення на інший комп’ютер
+1. Скопіювати папку проєкту **без** `backend/.venv`, `frontend/node_modules`, `frontend/dist` і `backend/smarthome.db`
+   (їх відновлюють команди нижче).
+2. Встановити Python 3.12 і Node.js (див. «Вимоги»).
+3. Виконати кроки розділу «Запуск»: `pip install -r requirements.txt` підтягує бібліотеки бекенду,
+   `npm install` — бібліотеки фронтенду (за `package-lock.json`).
+
+## Примітки
+- Погода береться з відкритого сервісу Open-Meteo, тому потрібен інтернет. Без нього картка показує
+  «Погода недоступна», решта застосунку працює.
+- Розгорнута версія на Render (безкоштовний план) зберігає SQLite у тимчасовій файловій системі:
+  після перезапуску сервісу база створюється заново з демо-даними (`AUTO_SEED=1`). Дані на хостингу — демонстраційні.
+- Під час `npm run build` Vite попереджає про розмір бандла (~950 КБ, ~280 КБ у gzip) — це не помилка.
