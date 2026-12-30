@@ -15,6 +15,9 @@ HEARTBEAT = timedelta(minutes=15)     # неактивні пристрої «з
 
 CRITICAL_SENSORS = {"датчик диму", "датчик чадного газу", "датчик витоку води"}  # FR-06, FR-07
 SECURITY_SENSORS = {"датчик руху", "датчик відкриття"}                           # FR-08
+CLIMATE_SENSOR = "датчик клімату"     # вологість повітря, %
+CLIMATE_EVERY = timedelta(minutes=5)
+HUMIDITY_HIGH = 78.0                  # «спрацювання» — висока вологість
 
 
 def simulate_tick():
@@ -25,6 +28,13 @@ def simulate_tick():
         for device in db.scalars(select(Device)).all():
             last = latest_telemetry(db, device.device_id)
             if last is None:
+                continue
+            if device.type.name == CLIMATE_SENSOR:
+                # вологість змінюється плавно: випадкове блукання в межах 35–65 %
+                if now - last.recorded_at >= CLIMATE_EVERY:
+                    base = last.value if last.value is not None and last.value < 70 else 50.0
+                    humidity = round(min(65.0, max(35.0, base + random.uniform(-1.5, 1.5))), 1)
+                    write_telemetry(db, device, STATE_NORMAL, humidity, when=now)
                 continue
             active = last.state == STATE_ON
             if not active and now - last.recorded_at < HEARTBEAT:
@@ -60,11 +70,17 @@ async def run_simulator(stop: asyncio.Event):
             elapsed += SCHEDULER_SECONDS
 
 
+def t_is_climate(device: Device) -> bool:
+    return device.type.name == CLIMATE_SENSOR
+
+
 def acknowledge_alarm(db, device: Device, user_id: int):
     """Користувач підтвердив тривогу: датчик повертається в стан «норма»."""
     if device.type.category != "датчик":
         raise ValueError("Підтвердити можна лише тривогу датчика")
-    write_telemetry(db, device, STATE_NORMAL, None)
+    last = latest_telemetry(db, device.device_id)
+    keep = last.value if last is not None and t_is_climate(device) else None
+    write_telemetry(db, device, STATE_NORMAL, keep)
     log_event(db, device.home_id, "інцидент", f"Тривогу «{device.name}» ({device.room.name}) підтверджено",
               device_id=device.device_id, user_id=user_id)
 
@@ -74,6 +90,17 @@ def trigger_sensor(db, device: Device):
     t, home = device.type, device.home
     if t.category != "датчик":
         raise ValueError("Подію можна імітувати лише для датчика")
+
+    if t.name == CLIMATE_SENSOR:
+        # Імітація: різко зросла вологість (душ, готування) — без тривоги, з порадою; потім повертається до норми
+        write_telemetry(db, device, STATE_TRIGGERED, HUMIDITY_HIGH)
+        write_telemetry(db, device, STATE_NORMAL, 62.0, when=datetime.now() + timedelta(seconds=1))
+        event = log_event(db, home.home_id, "інцидент",
+                          f"Висока вологість {HUMIDITY_HIGH:g} % («{device.name}», {device.room.name}) — рекомендовано провітрити",
+                          device_id=device.device_id)
+        db.flush()
+        run_sensor_scenarios(db, device)
+        return False, event
 
     write_telemetry(db, device, STATE_TRIGGERED, None)
 

@@ -35,7 +35,7 @@ def allowed_actions(t: DeviceType) -> list[str]:
 def initial_state(t: DeviceType) -> tuple[str, float | None]:
     """Стан щойно доданого пристрою."""
     if t.category == "датчик":
-        return STATE_NORMAL, None
+        return STATE_NORMAL, (45.0 if t.value_unit == "%" else None)  # датчик клімату показує вологість
     if is_lock(t):
         return STATE_LOCKED, None
     return STATE_OFF, {"%": 100.0, "°C": 21.0}.get(t.value_unit)

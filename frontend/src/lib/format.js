@@ -1,6 +1,5 @@
 import {
-  Activity, Cctv, CloudFog, Cpu, DoorOpen, Droplets, Flame, Lightbulb, Lock, LockOpen, Plug, Thermometer,
-} from "lucide-react";
+  Activity, Cctv, CloudFog, Cpu, DoorOpen, Droplets, Flame, Lightbulb, Lock, LockOpen, Plug, Thermometer, Waves } from "lucide-react";
 
 // Форматування дат, чисел і відповідність «тип пристрою → іконка»
 
@@ -40,6 +39,7 @@ export function deviceIcon(typeName, state) {
     case "датчик витоку води": return Droplets;
     case "датчик руху": return Activity;
     case "датчик відкриття": return DoorOpen;
+    case "датчик клімату": return Waves;
     default: return Cpu;
   }
 }

@@ -15,6 +15,7 @@ const ACCENT = {
 };
 
 function statusText(d) {
+  if (d.type_name === "датчик клімату") return d.value !== null ? `Вологість ${Math.round(d.value)}%` : "Норма";
   if (d.category === "датчик") return d.state === "спрацював" ? "Спрацював!" : "Норма";
   if (d.state === "замкнено") return "Замкнено";
   if (d.state === "відімкнено") return "Відімкнено";

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Bath, BedDouble, Boxes, Car, ChevronDown, ChevronUp, CookingPot, DoorOpen, Flame, Hand, Home, Lightbulb, RotateCcw,
-  Sofa, Thermometer, TreePine, TriangleAlert,
+  Sofa, Thermometer, TreePine, TriangleAlert, X,
 } from "lucide-react";
 import { deviceIcon, fmtNum, isOn } from "../lib/format.js";
 import { floorName, floorShort } from "../lib/floors.js";
@@ -48,7 +48,7 @@ const VIEW = { rx: 58, rz: -42 };
  * • перемикання поверхів — кнопки ↑ ↓ або список; поворот — потягнути мишкою / пальцем;
  * • кімната: світло → тепла підлога, тривога → червона підлога з хвилями, вибір → табличка піднімається.
  */
-export default function HousePlan({ rooms, selected, onSelect, title }) {
+export default function HousePlan({ rooms, selected, onSelect, title, embedded = false, footer = null }) {
   const floors = [...new Set(rooms.map((r) => r.floor))].sort((a, b) => b - a); // згори вниз
   const multi = floors.length > 1;
   const defaultFloor = floors.includes(1) ? 1 : floors[floors.length - 1];
@@ -101,7 +101,7 @@ export default function HousePlan({ rooms, selected, onSelect, title }) {
   const rotated = view.rx !== VIEW.rx || view.rz !== VIEW.rz;
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-slate-200 bg-surface">
+    <div className={embedded ? "flex h-full flex-col" : "overflow-hidden rounded-3xl border border-slate-200 bg-surface"}>
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">План будинку</p>
@@ -115,16 +115,16 @@ export default function HousePlan({ rooms, selected, onSelect, title }) {
         </button>
       </div>
 
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className={embedded ? "relative flex flex-1 flex-col" : "grid lg:grid-cols-[minmax(0,1fr)_300px]"}>
         {/* ---------- Сцена ---------- */}
         <div
-          className={`iso-stage relative flex touch-pan-y select-none items-center justify-center overflow-hidden ${multi ? "h-[340px] sm:h-[440px]" : "h-[290px] sm:h-[380px]"} cursor-grab active:cursor-grabbing`}
+          className={`iso-stage relative flex touch-pan-y select-none items-center justify-center overflow-hidden ${embedded ? (multi ? "min-h-[340px] flex-1 sm:min-h-[420px]" : "min-h-[290px] flex-1 sm:min-h-[360px]") : multi ? "h-[340px] sm:h-[440px]" : "h-[290px] sm:h-[380px]"} cursor-grab active:cursor-grabbing`}
           style={{ "--rx": `${view.rx}deg`, "--rz": `${view.rz}deg` }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
           onDoubleClick={() => setView(VIEW)}>
           <div className="pointer-events-none absolute inset-x-10 bottom-6 h-24 rounded-full bg-brand-500/15 blur-3xl" />
 
-          <div className={`origin-center ${multi ? "translate-x-5 translate-y-6 scale-[.62] sm:translate-x-0 sm:scale-[.85] xl:scale-95" : "scale-[.7] sm:scale-90 xl:scale-100"}`}>
+          <div className={`origin-center transition-transform duration-500 ${embedded && current ? "lg:-translate-x-36" : ""} ${multi ? "translate-x-5 translate-y-6 scale-[.62] sm:translate-x-0 sm:scale-[.85] xl:scale-95" : "scale-[.7] sm:scale-90 xl:scale-100"}`}>
             <div className="iso-plane relative" style={{ width: PLANE_W, height: PLANE_H }}>
               {floors.map((f) => {
                 const isActive = f === active;
@@ -234,6 +234,11 @@ export default function HousePlan({ rooms, selected, onSelect, title }) {
         </div>
 
         {/* ---------- Інформація ---------- */}
+        {embedded ? (current && (
+          <aside className="border-t border-slate-100 p-5 lg:absolute lg:right-4 lg:top-4 lg:z-20 lg:max-h-[calc(100%-2rem)] lg:w-72 lg:overflow-y-auto lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-surface/95 lg:shadow-xl lg:backdrop-blur">
+            <RoomDetails room={current} multi={multi} onClose={() => onSelect(null)} />
+          </aside>
+        )) : (
         <aside className="border-t border-slate-100 p-5 lg:border-l lg:border-t-0">
           {current ? <RoomDetails room={current} multi={multi} /> : (
             <>
@@ -280,24 +285,29 @@ export default function HousePlan({ rooms, selected, onSelect, title }) {
             <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-rose-500" />тривога</span>
           </div>
         </aside>
+        )}
       </div>
+      {footer}
     </div>
   );
 }
 
-function RoomDetails({ room, multi }) {
+function RoomDetails({ room, multi, onClose }) {
   const info = roomInfo(room);
   const Icon = roomIcon(room.name);
   return (
     <>
       <div className="flex items-center gap-3">
         <span className={`rounded-xl p-2.5 text-white ${info.alarm ? "bg-rose-500" : "bg-brand-600"}`}><Icon className="h-5 w-5" /></span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-slate-900">{room.name}</p>
           <p className="text-xs text-slate-500">
             {multi ? `${floorName(room.floor)} · ` : ""}{info.on} з {room.list.length} увімкнено{info.temp !== null ? ` · ${fmtNum(info.temp)}°` : ""}
           </p>
         </div>
+        {onClose && (
+          <button onClick={onClose} aria-label="Закрити" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button>
+        )}
       </div>
       {room.list.length === 0 ? (
         <p className="mt-4 rounded-xl bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">У кімнаті ще немає пристроїв</p>
@@ -309,7 +319,7 @@ function RoomDetails({ room, multi }) {
               <li key={d.device_id} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
                 <DIcon className="h-4 w-4 shrink-0 text-slate-500" />
                 <span className="min-w-0 flex-1 truncate text-slate-700">{d.name}</span>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${stateClass(d)}`}>{d.is_online ? d.state || "—" : "офлайн"}</span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${stateClass(d)}`}>{!d.is_online ? "офлайн" : d.type_name === "датчик клімату" && d.value !== null ? `${Math.round(d.value)}%` : d.state || "—"}</span>
               </li>
             );
           })}

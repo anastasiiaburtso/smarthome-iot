@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight, BarChart3, Boxes, Clock, Lightbulb, LightbulbOff, Lock, LogOut, Play, Plus, Radar, ShieldAlert,
-  ShieldCheck, Thermometer, TrendingDown, TrendingUp, Zap,
+  ShieldCheck, Thermometer, TrendingDown, TrendingUp, Zap, Droplets,
 } from "lucide-react";
 import DeviceTile from "../components/DeviceTile.jsx";
 import HousePlan from "../components/HousePlan.jsx";
@@ -63,7 +63,7 @@ export default function Dashboard() {
       if (analytics) {
         const [en, ev] = await Promise.all([
           api(`/api/homes/${home.home_id}/energy?days=7`),
-          api(`/api/homes/${home.home_id}/events?limit=6`),
+          api(`/api/homes/${home.home_id}/events?limit=8`),
         ]);
         setEnergy(en);
         setEvents(ev);
@@ -86,7 +86,7 @@ export default function Dashboard() {
 
   const replaceDevice = (d) => {
     setDevices((list) => list.map((x) => (x.device_id === d.device_id ? { ...x, ...d } : x)));
-    if (analytics) api(`/api/homes/${home.home_id}/events?limit=6`).then(setEvents).catch(() => {});
+    if (analytics) api(`/api/homes/${home.home_id}/events?limit=8`).then(setEvents).catch(() => {});
   };
 
   // Кімнати з поверхами для плану будинку. Власник бачить усі кімнати (навіть порожні),
@@ -140,6 +140,8 @@ export default function Dashboard() {
   const thermos = all.filter((d) => d.type_name === "термостат" && d.value !== null);
   const insideTemp = thermos.length ? thermos.reduce((s, d) => s + d.value, 0) / thermos.length : null;
   const totalPower = all.reduce((s, d) => s + (d.power_w || 0), 0);
+  const climate = all.filter((d) => d.type_name === "датчик клімату" && d.value !== null);
+  const humidity = climate.length ? climate.reduce((s, d) => s + d.value, 0) / climate.length : null;
   const today = energy?.by_day?.[energy.by_day.length - 1];
   const maxDay = Math.max(...(energy?.by_day || []).map((d) => d.kwh), 0.001);
   const shown = (room ? all.filter((d) => d.room_id === room) : all)
@@ -195,125 +197,75 @@ export default function Dashboard() {
 
       <ErrorBox message={error} />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:items-start">
-        {/* Статус будинку */}
-        <div className={`relative flex flex-col overflow-hidden rounded-3xl p-6 text-white ${alarms.length ? "bg-gradient-to-br from-rose-600 to-rose-500" : "bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 dark:from-[#2e1065] dark:via-[#4c1d95] dark:to-[#7c3aed]"}`}>
-          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
-          <div className="relative flex items-center gap-2 text-sm text-white/90">
-            {alarms.length ? <ShieldAlert className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
-            {alarms.length ? `Увага: спрацювало датчиків — ${alarms.length}` : "Дім у безпеці"}
-            <span className="ml-auto rounded-full bg-white/15 px-2.5 py-0.5 text-xs">Режим: {home.mode}</span>
-          </div>
-          <div className="relative mt-5 grid grid-cols-3 gap-3">
-            <StatusValue icon={Thermometer} label="Всередині" value={insideTemp !== null ? `${fmtNum(insideTemp)}°` : "—"} />
-            <StatusValue icon={Zap} label="Потужність" value={fmtPower(totalPower)} />
-            <StatusValue icon={Boxes} label="Увімкнено" value={<>{all.filter(isOn).length}<span className="text-base font-medium text-white/70">/{all.length}</span></>} />
-          </div>
-          {alarms.length > 0 && (
-            <p className="relative mt-4 rounded-xl bg-white/15 px-3 py-2 text-sm">
-              {alarms.map((d) => `${d.name} (${d.room_name})`).join(", ")}
-            </p>
-          )}
-          <div className="relative mt-auto grid gap-2 pt-5 text-sm sm:grid-cols-2">
-            {today && (
-              <div className="min-w-0 rounded-2xl bg-white/10 px-4 py-2.5">
-                <p className="truncate text-xs text-white/70">Спожито сьогодні</p>
-                <p className="truncate font-semibold">{fmtNum(today.kwh, 2)} кВт·год · {fmtMoney(today.cost_uah)}</p>
-              </div>
+      {/* ---------- Ряд 1: стан будинку + план (ліворуч), погода, керування, енергія (праворуч) ---------- */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-12">
+        <section className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-surface xl:col-span-8">
+          {/* Стан будинку */}
+          <div className={`relative overflow-hidden px-6 pb-6 pt-5 text-white ${alarms.length ? "bg-gradient-to-br from-rose-600 to-rose-500" : "bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 dark:from-[#2e1065] dark:via-[#4c1d95] dark:to-[#6d28d9]"}`}>
+            <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
+            <div className="relative flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/90">
+              <span className="flex items-center gap-2 font-medium">
+                {alarms.length ? <ShieldAlert className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
+                {alarms.length ? `Увага: спрацювало датчиків — ${alarms.length}` : "Дім у безпеці"}
+              </span>
+              <span className="ml-auto rounded-full bg-white/15 px-2.5 py-0.5 text-xs">
+                Режим «{home.mode}» з {new Date(home.mode_changed_at).toLocaleString("uk-UA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+              </span>
+            </div>
+            <div className="relative mt-4 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-5">
+              <StatusValue icon={Thermometer} label="Всередині" value={insideTemp !== null ? `${fmtNum(insideTemp)}°` : "—"} />
+              <StatusValue icon={Droplets} label="Вологість" value={humidity !== null ? `${Math.round(humidity)}%` : "—"} />
+              <StatusValue icon={Zap} label="Потужність" value={fmtPower(totalPower)} />
+              <StatusValue icon={Boxes} label="Увімкнено" value={<>{all.filter(isOn).length}<span className="text-base font-medium text-white/70">/{all.length}</span></>} />
+              {today && <StatusValue icon={BarChart3} label="Сьогодні" value={<>{fmtNum(today.kwh, 1)}<span className="text-base font-medium text-white/70"> кВт·год</span></>} />}
+            </div>
+            {alarms.length > 0 && (
+              <p className="relative mt-4 rounded-xl bg-white/15 px-3 py-2 text-sm">
+                {alarms.map((d) => `${d.name} (${d.room_name})`).join(", ")}
+              </p>
             )}
-            <div className="min-w-0 rounded-2xl bg-white/10 px-4 py-2.5">
-              <p className="truncate text-xs text-white/70">Режим «{home.mode}» з</p>
-              <p className="truncate font-semibold">{new Date(home.mode_changed_at).toLocaleString("uk-UA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
+          </div>
+
+          {/* План будинку — продовження тієї самої картки */}
+          {rooms.length > 0 ? (
+            <div className="flex flex-1 flex-col">
+              <HousePlan embedded rooms={rooms} selected={room} onSelect={setRoom} title={home.name}
+                footer={isOwner && (
+                  <div className="border-t border-slate-100 px-5 py-3 text-right">
+                    <Link to="/app/rooms" className="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline">Керувати кімнатами <ArrowRight className="h-3.5 w-3.5" /></Link>
+                  </div>
+                )} />
             </div>
-          </div>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-5">
-        <WeatherCard address={home.address} devices={all} insideTemp={insideTemp} busy={bulk === "weather"}
-          onAdvice={(a) => runBulk("weather", a.devices, a.action)} />
-        {/* Швидке керування */}
-        <Card className="p-5">
-          <h2 className="font-semibold text-slate-900">Швидке керування</h2>
-          <div className="mt-3 space-y-2">
-            {QUICK.map(({ key, icon: Icon, title, text, action, disabled, run }) => (
-              <div key={key} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-                <span className="rounded-xl bg-brand-50 p-2 text-brand-700"><Icon className="h-5 w-5" /></span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-slate-900">{title}</p>
-                  <p className="truncate text-xs text-slate-500">{text}</p>
-                </div>
-                <Button size="sm" variant="secondary" onClick={run} disabled={disabled || !!bulk} loading={bulk === key}>{action}</Button>
-              </div>
-            ))}
-          </div>
-        </Card>
-        </div>
-      </div>
-
-      {/* Сценарії */}
-      {analytics && scenarios.length > 0 && (
-        <section>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-900">Сценарії</h2>
-            <Link to="/app/scenarios" className="flex items-center gap-1 text-sm text-brand-700 hover:underline">Усі <ArrowRight className="h-3.5 w-3.5" /></Link>
-          </div>
-          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-            {scenarios.map((sc) => (
-              <div key={sc.scenario_id} className="flex min-w-[230px] items-center gap-3 rounded-2xl border border-slate-200 bg-surface p-3">
-                <ScenarioIcon name={sc.name} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-900">{sc.name}</p>
-                  <p className="flex items-center gap-1 truncate text-xs text-slate-500">
-                    {sc.trigger_type === "розклад" ? <Clock className="h-3 w-3 shrink-0" /> : <Radar className="h-3 w-3 shrink-0" />}
-                    <span className="truncate">{sc.status === "активний" ? triggerText(sc) : "лише вручну"}</span>
-                  </p>
-                </div>
-                <button onClick={() => runScenario(sc)} disabled={!!bulk} aria-label={`Запустити «${sc.name}»`}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white transition hover:bg-brand-700 disabled:opacity-50">
-                  {bulk === `sc-${sc.scenario_id}` ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Play className="h-4 w-4 translate-x-px" />}
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* План будинку з кімнатами */}
-      {rooms.length > 0 && (
-        <section>
-          <HousePlan rooms={rooms} selected={room} onSelect={setRoom} title={home.name} />
-          {isOwner && (
-            <div className="mt-2 text-right">
-              <Link to="/app/rooms" className="inline-flex items-center gap-1 text-sm text-brand-700 hover:underline">Керувати кімнатами <ArrowRight className="h-3.5 w-3.5" /></Link>
-            </div>
-          )}
-        </section>
-      )}
-
-      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
-        {/* Пристрої */}
-        <section>
-          <h2 className="mb-3 text-lg font-semibold text-slate-900">
-            {room ? rooms.find((r) => r.id === room)?.name : "Усі пристрої"}
-            <span className="ml-2 text-sm font-normal text-slate-400">{shown.length}</span>
-          </h2>
-          {all.length === 0 ? (
-            <Card>
-              <EmptyState icon={Boxes} title="Ще немає пристроїв"
-                text={isOwner ? "Додайте перший пристрій, щоб керувати ним звідси." : "Власник ще не надав вам доступу до пристроїв."}
-                action={isOwner && <Link to="/app/devices"><Button><Plus className="h-4 w-4" />Додати пристрій</Button></Link>} />
-            </Card>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
-              {shown.map((d) => <DeviceTile key={d.device_id} device={d} onChange={replaceDevice} canSimulate={isOwner} />)}
-            </div>
+            <EmptyState icon={Boxes} title="Кімнат ще немає" text="Додайте кімнати, щоб побачити план будинку."
+              action={isOwner && <Link to="/app/rooms"><Button><Plus className="h-4 w-4" />Додати кімнату</Button></Link>} />
           )}
         </section>
 
-        {analytics && (
-          <aside className="space-y-6">
-            {/* Енергія за тиждень */}
-            <Card className="p-5">
+        <div className="flex min-w-0 flex-col gap-5 xl:col-span-4">
+          <WeatherCard address={home.address} devices={all} insideTemp={insideTemp} busy={bulk === "weather"}
+            onAdvice={(a) => runBulk("weather", a.devices, a.action)} />
+
+          {/* Швидке керування */}
+          <Card className="p-5">
+            <h2 className="font-semibold text-slate-900">Швидке керування</h2>
+            <div className="mt-3 space-y-2">
+              {QUICK.map(({ key, icon: Icon, title, text, action, disabled, run }) => (
+                <div key={key} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                  <span className="rounded-xl bg-brand-50 p-2 text-brand-700"><Icon className="h-5 w-5" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-slate-900">{title}</p>
+                    <p className="truncate text-xs text-slate-500">{text}</p>
+                  </div>
+                  <Button size="sm" variant="secondary" onClick={run} disabled={disabled || !!bulk} loading={bulk === key}>{action}</Button>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          {/* Енергія за тиждень — розтягується до низу ряду, щоб не було порожнечі */}
+          {analytics && (
+            <Card className="flex flex-1 flex-col p-5">
               <div className="flex items-center justify-between">
                 <h2 className="flex items-center gap-2 font-semibold text-slate-900"><BarChart3 className="h-4 w-4 text-brand-600" />Енергоспоживання</h2>
                 <Link to="/app/energy" className="text-sm text-brand-700 hover:underline">Детально</Link>
@@ -331,7 +283,7 @@ export default function Dashboard() {
                   <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">прогноз на місяць ≈ {fmtMoney(energy.forecast_month_cost_uah)}</span>
                 </div>
               )}
-              <div className="mt-4 flex h-28 gap-1.5">
+              <div className="mt-4 flex min-h-[7rem] flex-1 gap-1.5">
                 {(energy?.by_day || []).map((d, i, arr) => (
                   <div key={d.date} className="group flex h-full flex-1 flex-col items-center gap-1">
                     <div className="flex w-full flex-1 items-end">
@@ -344,28 +296,81 @@ export default function Dashboard() {
                 ))}
               </div>
             </Card>
+          )}
+        </div>
+      </div>
 
-            {/* Останні події */}
-            <Card className="p-5">
-              <div className="flex items-center justify-between">
-                <h2 className="font-semibold text-slate-900">Останні події</h2>
-                <Link to="/app/events" className="text-sm text-brand-700 hover:underline">Усі</Link>
-              </div>
-              {events.length === 0 ? (
-                <p className="py-6 text-center text-sm text-slate-500">Подій ще немає</p>
-              ) : (
-                <ol className="relative mt-4 space-y-4 border-l border-slate-200 pl-5">
-                  {events.map((e) => (
-                    <li key={e.event_id} className="relative">
-                      <span className={`absolute -left-[25px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-surface ${e.result === "помилка" ? "bg-rose-500" : EVENT_DOT[e.event_type] || "bg-slate-400"}`} />
-                      <p className="text-xs text-slate-400">{fmtTime(e.occurred_at)} · {e.event_type}</p>
-                      <p className="text-sm text-slate-700">{e.description}</p>
-                    </li>
-                  ))}
-                </ol>
-              )}
+      {/* ---------- Ряд 2: пристрої (ліворуч), сценарії й останні події (праворуч) ---------- */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-12">
+        <section className={`min-w-0 ${analytics ? "xl:col-span-8" : "xl:col-span-12"}`}>
+          <h2 className="mb-3 text-lg font-semibold text-slate-900">
+            {room ? rooms.find((r) => r.id === room)?.name : "Усі пристрої"}
+            <span className="ml-2 text-sm font-normal text-slate-400">{shown.length}</span>
+          </h2>
+          {all.length === 0 ? (
+            <Card>
+              <EmptyState icon={Boxes} title="Ще немає пристроїв"
+                text={isOwner ? "Додайте перший пристрій, щоб керувати ним звідси." : "Власник ще не надав вам доступу до пристроїв."}
+                action={isOwner && <Link to="/app/devices"><Button><Plus className="h-4 w-4" />Додати пристрій</Button></Link>} />
             </Card>
-          </aside>
+          ) : (
+            <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${analytics ? "" : "2xl:grid-cols-4"}`}>
+              {shown.map((d) => <DeviceTile key={d.device_id} device={d} onChange={replaceDevice} canSimulate={isOwner} />)}
+            </div>
+          )}
+        </section>
+
+        {analytics && (
+          <div className="flex min-w-0 flex-col gap-5 xl:col-span-4">
+            {scenarios.length > 0 && (
+              <section>
+                <h2 className="mb-3 flex items-center justify-between text-lg font-semibold text-slate-900">
+                  Сценарії
+                  <Link to="/app/scenarios" className="flex items-center gap-1 text-sm font-normal text-brand-700 hover:underline">Усі <ArrowRight className="h-3.5 w-3.5" /></Link>
+                </h2>
+                <Card className="divide-y divide-slate-100 p-2">
+                  {scenarios.slice(0, 4).map((sc) => (
+                    <div key={sc.scenario_id} className="flex items-center gap-3 p-2.5">
+                      <ScenarioIcon name={sc.name} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-900">{sc.name}</p>
+                        <p className="flex items-center gap-1 truncate text-xs text-slate-500">
+                          {sc.trigger_type === "розклад" ? <Clock className="h-3 w-3 shrink-0" /> : <Radar className="h-3 w-3 shrink-0" />}
+                          <span className="truncate">{sc.status === "активний" ? triggerText(sc) : "лише вручну"}</span>
+                        </p>
+                      </div>
+                      <button onClick={() => runScenario(sc)} disabled={!!bulk} aria-label={`Запустити «${sc.name}»`}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white transition hover:bg-brand-700 disabled:opacity-50">
+                        {bulk === `sc-${sc.scenario_id}` ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Play className="h-4 w-4 translate-x-px" />}
+                      </button>
+                    </div>
+                  ))}
+                </Card>
+              </section>
+            )}
+
+            <section className="flex flex-1 flex-col">
+              <h2 className="mb-3 flex items-center justify-between text-lg font-semibold text-slate-900">
+                Останні події
+                <Link to="/app/events" className="text-sm font-normal text-brand-700 hover:underline">Усі</Link>
+              </h2>
+              <Card className="flex-1 p-5">
+                {events.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-slate-500">Подій ще немає</p>
+                ) : (
+                  <ol className="relative space-y-4 border-l border-slate-200 pl-5">
+                    {events.map((e) => (
+                      <li key={e.event_id} className="relative">
+                        <span className={`absolute -left-[25px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-surface ${e.result === "помилка" ? "bg-rose-500" : EVENT_DOT[e.event_type] || "bg-slate-400"}`} />
+                        <p className="text-xs text-slate-400">{fmtTime(e.occurred_at)} · {e.event_type}</p>
+                        <p className="text-sm text-slate-700">{e.description}</p>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </Card>
+            </section>
+          </div>
         )}
       </div>
     </div>

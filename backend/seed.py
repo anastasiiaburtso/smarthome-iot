@@ -1,6 +1,7 @@
 """Заповнення БД демо-даними. УВАГА: видаляє всі наявні дані!
 Запуск з папки backend:  python seed.py
 """
+import math
 import random
 from datetime import datetime, timedelta
 
@@ -28,6 +29,7 @@ TYPES = [
     ("датчик витоку води", "датчик", 0.5, None),
     ("датчик руху", "датчик", 0.5, None),
     ("датчик відкриття", "датчик", 0.5, None),
+    ("датчик клімату", "датчик", 0.5, "%"),  # вологість повітря в приміщенні
 ]
 
 
@@ -57,6 +59,9 @@ def history(device: Device, now: datetime) -> list[DeviceTelemetry]:
                 state = "увімкнено"
         elif t.name == "камера":
             state = "увімкнено"
+        elif t.name == "датчик клімату":
+            # вологість: вища вночі й під час готування, нижча вдень, коли працює опалення
+            value = round(46 + 6 * math.sin((h - 3) / 24 * 2 * math.pi) + random.uniform(-2, 2), 1)
         if power is None:
             power = calc_power(t, state, value)
         energy = (prev_power or 0) * 1 / 1000  # E = P · Δt, Δt = 1 год
@@ -128,6 +133,9 @@ def main():
     add(dacha, dr["Котельня"], "розумна розетка", "Розетка котла", "TPL-PLG-002", "TP-Link", "Wi-Fi")
     add(dacha, dr["Гараж"], "замок", "Ворота гаража", "YALE-LCK-002", "Yale", "Z-Wave")
     add(dacha, dr["Гараж"], "датчик руху", "Датчик руху (гараж)", "AQ-MOT-002", "Aqara", "Zigbee")
+    # Датчики клімату (вологість) — додані останніми, щоб не змінювати номери інших пристроїв
+    add(flat, r["Вітальня"], "датчик клімату", "Датчик вологості", "AQ-HUM-001", "Aqara", "Zigbee")
+    add(dacha, dr["Вітальня"], "датчик клімату", "Датчик вологості (дача)", "AQ-HUM-002", "Aqara", "Zigbee")
     db.flush()
 
     now = datetime.now()
