@@ -92,3 +92,5 @@
 /* Плавна прокрутка до розділів лендингу з урахуванням липкої шапки */
 html { scroll-behavior: smooth; }
 section[id] { scroll-margin-top: 6.5rem; }
+.iso-animate { transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+.iso-animate .iso-pin { transition: transform .6s cubic-bezier(.2,.8,.2,1); }

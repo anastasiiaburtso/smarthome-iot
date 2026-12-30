@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Bath, BedDouble, Boxes, Car, ChevronDown, ChevronUp, CookingPot, DoorOpen, Flame, Hand, Home, Lightbulb, RotateCcw,
+  Bath, BedDouble, Boxes, Car, ChevronDown, ChevronUp, CookingPot, DoorOpen, Flame, Hand, Home, Lightbulb, RotateCcw, RotateCw,
   Sofa, Thermometer, TreePine, TriangleAlert, X,
 } from "lucide-react";
 import { deviceIcon, fmtNum, isOn } from "../lib/format.js";
@@ -22,6 +22,7 @@ function roomIcon(name = "") {
 
 const roomInfo = (r) => ({
   alarm: r.list.some((d) => d.state === "спрацював"),
+  alarms: r.list.filter((d) => d.state === "спрацював").length,
   lights: r.list.some((d) => d.type_name === "освітлення" && isOn(d)),
   temp: r.list.find((d) => d.type_name === "термостат" && d.value !== null)?.value ?? null,
   on: r.list.filter(isOn).length,
@@ -41,6 +42,37 @@ const GAP = 120;       // відстань між поверхами
 const LIFT = 70;       // поверхи над вибраним додатково «відлітають» вгору
 const VIEW = { rx: 58, rz: -42 };
 
+// Стіна, що «стоїть» на краю плану (вгору), і бортик фундаменту, що «звисає» вниз.
+// Які краї зараз «задні» (там стіни), а які «передні» (там видно фундамент) — залежить від кута повороту.
+const EDGE_BOX = {
+  top: (t) => ({ left: 0, right: 0, top: 0, height: t }),
+  bottom: (t) => ({ left: 0, right: 0, bottom: 0, height: t }),
+  left: (t) => ({ top: 0, bottom: 0, left: 0, width: t }),
+  right: (t) => ({ top: 0, bottom: 0, right: 0, width: t }),
+};
+const UP = { top: ["top", "rotateX(90deg)"], bottom: ["bottom", "rotateX(-90deg)"], left: ["left", "rotateY(-90deg)"], right: ["right", "rotateY(90deg)"] };
+const DOWN = { top: ["top", "rotateX(-90deg)"], bottom: ["bottom", "rotateX(90deg)"], left: ["left", "rotateY(90deg)"], right: ["right", "rotateY(-90deg)"] };
+
+function backEdges(rz) {
+  const a = (rz * Math.PI) / 180;
+  const c = Math.cos(a), s = Math.sin(a);
+  return { top: c > 0.02, bottom: c < -0.02, left: s < -0.02, right: s > 0.02 };
+}
+
+function Edge({ side, size, up, style, className = "" }) {
+  const [origin, transform] = (up ? UP : DOWN)[side];
+  return <span className={`pointer-events-none absolute ${className}`} style={{ ...EDGE_BOX[side](size), transformOrigin: origin, transform, ...style }} />;
+}
+
+// Точки для кількох тривог в одній кімнаті: по колу навколо центру
+function ripplePositions(n) {
+  if (n <= 1) return [[50, 50]];
+  return Array.from({ length: n }, (_, k) => {
+    const a = (2 * Math.PI * k) / n - Math.PI / 2;
+    return [50 + 26 * Math.cos(a), 50 + 26 * Math.sin(a)];
+  });
+}
+
 /**
  * Ізометричний будинок на CSS 3D (власна графіка, без фото, моделей і бібліотек).
  * • кілька поверхів — розкладений вигляд (exploded view): вибраний поверх у центрі,
@@ -54,6 +86,7 @@ export default function HousePlan({ rooms, selected, onSelect, title, embedded =
   const defaultFloor = floors.includes(1) ? 1 : floors[floors.length - 1];
   const [active, setActive] = useState(defaultFloor);
   const [view, setView] = useState(VIEW);
+  const [dragging, setDragging] = useState(false);
   const drag = useRef(null);
   const moved = useRef(false);
 
@@ -82,14 +115,18 @@ export default function HousePlan({ rooms, selected, onSelect, title, embedded =
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (!moved.current && Math.hypot(dx, dy) < 5) return;
-    if (!moved.current) e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (!moved.current) { e.currentTarget.setPointerCapture?.(e.pointerId); setDragging(true); }
     moved.current = true;
     setView({
-      rz: Math.max(-80, Math.min(-10, d.rz - dx * 0.35)),
+      rz: d.rz - dx * 0.4, // без обмежень — будинок можна обертати на 360°
       rx: Math.max(42, Math.min(70, d.rx - dy * 0.2)),
     });
   };
-  const onPointerUp = () => { drag.current = null; };
+  const onPointerUp = () => { drag.current = null; setDragging(false); };
+  // Поворот кнопками на 90° і повернення до стартового вигляду найкоротшим шляхом
+  const turn = (deg) => setView((v) => ({ ...v, rz: v.rz + deg }));
+  const resetView = () => setView((v) => ({ rx: VIEW.rx, rz: v.rz - ((((v.rz - VIEW.rz) % 360) + 540) % 360 - 180) }));
+  const back = backEdges(view.rz);
   const clickRoom = (id) => {
     if (moved.current) return; // це було перетягування, а не клік
     onSelect(selected === id ? null : id);
@@ -98,7 +135,7 @@ export default function HousePlan({ rooms, selected, onSelect, title, embedded =
   const totals = rooms.reduce((s, r) => ({
     on: s.on + roomInfo(r).on, all: s.all + r.list.length, alarms: s.alarms + r.list.filter((d) => d.state === "спрацював").length,
   }), { on: 0, all: 0, alarms: 0 });
-  const rotated = view.rx !== VIEW.rx || view.rz !== VIEW.rz;
+  const rotated = view.rx !== VIEW.rx || ((((view.rz - VIEW.rz) % 360) + 360) % 360) > 0.5;
 
   return (
     <div className={embedded ? "flex h-full flex-col" : "overflow-hidden rounded-3xl border border-slate-200 bg-surface"}>
@@ -121,11 +158,11 @@ export default function HousePlan({ rooms, selected, onSelect, title, embedded =
           className={`iso-stage relative flex touch-pan-y select-none items-center justify-center overflow-hidden ${embedded ? (multi ? "min-h-[340px] flex-1 sm:min-h-[420px]" : "min-h-[290px] flex-1 sm:min-h-[360px]") : multi ? "h-[340px] sm:h-[440px]" : "h-[290px] sm:h-[380px]"} cursor-grab active:cursor-grabbing`}
           style={{ "--rx": `${view.rx}deg`, "--rz": `${view.rz}deg` }}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-          onDoubleClick={() => setView(VIEW)}>
+          onDoubleClick={resetView}>
           <div className="pointer-events-none absolute inset-x-10 bottom-6 h-24 rounded-full bg-brand-500/15 blur-3xl" />
 
           <div className={`origin-center transition-transform duration-500 ${embedded && current ? "lg:-translate-x-36" : ""} ${multi ? "translate-x-5 translate-y-6 scale-[.62] sm:translate-x-0 sm:scale-[.85] xl:scale-95" : "scale-[.7] sm:scale-90 xl:scale-100"}`}>
-            <div className="iso-plane relative" style={{ width: PLANE_W, height: PLANE_H }}>
+            <div className={`iso-plane relative ${dragging ? "" : "iso-animate"}`} style={{ width: PLANE_W, height: PLANE_H }}>
               {floors.map((f) => {
                 const isActive = f === active;
                 const z = (f - active) * GAP + (f > active ? LIFT : 0);
@@ -137,11 +174,13 @@ export default function HousePlan({ rooms, selected, onSelect, title, embedded =
                   <div key={f} className={`iso-floor-layer absolute inset-0 ${isActive ? "" : "pointer-events-none"}`}
                     style={{ transform: `translateZ(${z}px)`, opacity: isActive ? 1 : f > active ? 0.13 : 0.4 }}>
                     {/* Стіни й плита перекриття */}
-                    <div className={`iso-wall-back pointer-events-none absolute inset-x-0 top-0 rounded-t-md bg-gradient-to-b from-[#a78bfa] to-[#7c3aed] ${isActive ? "h-[58px] opacity-90" : "h-[30px] opacity-60"}`} />
-                    <div className={`iso-wall-left pointer-events-none absolute inset-y-0 left-0 rounded-l-md bg-gradient-to-r from-[#6d28d9] to-[#8b5cf6] ${isActive ? "w-[58px]" : "w-[30px]"}`} />
-                    <div className="iso-slab-front pointer-events-none absolute inset-x-0 bottom-0 h-[16px] bg-[#5b21b6]" />
-                    <div className="iso-slab-right pointer-events-none absolute inset-y-0 right-0 w-[16px] bg-[#4c1d95]" />
-
+                    {["top", "bottom", "left", "right"].map((side) => (back[side] ? (
+                      <Edge key={side} side={side} up size={isActive ? 58 : 30}
+                        className={`rounded-sm ${isActive ? "opacity-90" : "opacity-60"}`}
+                        style={{ background: side === "top" || side === "bottom" ? "linear-gradient(to bottom, #a78bfa, #7c3aed)" : "linear-gradient(to right, #6d28d9, #8b5cf6)" }} />
+                    ) : (
+                      <Edge key={side} side={side} up={false} size={16} style={{ background: side === "top" || side === "bottom" ? "#5b21b6" : "#4c1d95" }} />
+                    )))}
                     <div className="grid h-full border-2 border-[#7c3aed] bg-[#7c3aed]"
                       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))`, gridAutoRows: "1fr", gap: 3 }}>
                       {floorRooms.map((r, i) => {
@@ -159,16 +198,20 @@ export default function HousePlan({ rooms, selected, onSelect, title, embedded =
                             } ${dim ? "opacity-50" : ""} group-hover:brightness-[.97]`}>
                               <span className="absolute inset-0 opacity-[.35] [background-image:linear-gradient(rgba(124,58,237,.18)_1px,transparent_1px),linear-gradient(90deg,rgba(124,58,237,.18)_1px,transparent_1px)] [background-size:22px_22px]" />
                             </span>
-                            <span className="iso-wall-back pointer-events-none absolute inset-x-0 top-0 h-[14px] bg-[#c4b5fd]/70" />
-                            <span className="iso-wall-left pointer-events-none absolute inset-y-0 left-0 w-[14px] bg-[#a78bfa]/70" />
+                            {["top", "bottom", "left", "right"].filter((side) => back[side]).map((side) => (
+                              <Edge key={side} side={side} up size={14} style={{ background: side === "top" || side === "bottom" ? "rgb(196 181 253 / .7)" : "rgb(167 139 250 / .7)" }} />
+                            ))}
                             {isActive && info.lights && !info.alarm && (
                               <span className="iso-glow pointer-events-none absolute left-1/2 top-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300/60 blur-xl" />
                             )}
-                            {info.alarm && (
-                              <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                                <span className="iso-ring iso-ripple absolute h-32 w-32 rounded-full border-4 border-rose-500" />
+                            {/* Хвилі тривоги: окреме коло для кожного датчика, що спрацював */}
+                            {info.alarms > 0 && ripplePositions(info.alarms).map(([x, y], k) => (
+                              <span key={k} className="pointer-events-none absolute" style={{ left: `${x}%`, top: `${y}%` }}>
+                                <span className={`iso-ring iso-ripple absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-rose-500 ${info.alarms > 1 ? "h-20 w-20" : "h-32 w-32"}`}
+                                  style={{ animationDelay: `${k * 0.4}s` }} />
+                                <span className="iso-ring absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-rose-500 shadow-[0_0_12px_rgb(244_63_94)]" />
                               </span>
-                            )}
+                            ))}
                             {/* Табличка над кімнатою — лише на вибраному поверсі */}
                             {isActive && (
                               <span className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0">
@@ -178,6 +221,7 @@ export default function HousePlan({ rooms, selected, onSelect, title, embedded =
                                       : sel ? "bg-brand-600 text-white ring-brand-700" : "bg-surface text-slate-900 ring-slate-200"}`}>
                                     {info.alarm ? <TriangleAlert className="h-4 w-4" /> : <Icon className={`h-4 w-4 ${sel ? "" : "text-brand-600"}`} />}
                                     {r.name}
+                                    {info.alarms > 1 && <span className="rounded-full bg-white/25 px-1.5 text-[11px]">×{info.alarms}</span>}
                                     {info.lights && !info.alarm && <Lightbulb className={`h-3.5 w-3.5 ${sel ? "text-amber-200" : "text-amber-500"}`} />}
                                     {info.temp !== null && <span className={`text-xs font-medium ${info.alarm || sel ? "text-white/80" : "text-slate-500"}`}>{fmtNum(info.temp)}°</span>}
                                   </span>
@@ -223,13 +267,16 @@ export default function HousePlan({ rooms, selected, onSelect, title, embedded =
             </div>
           )}
           <div className="absolute bottom-3 left-0 right-0 flex items-center justify-center gap-2 text-xs text-slate-400">
-            <span className="pointer-events-none inline-flex items-center gap-1"><Hand className="h-3.5 w-3.5" />Потягніть, щоб повернути · натисніть кімнату</span>
-            {rotated && (
-              <button onPointerDown={(e) => e.stopPropagation()} onClick={() => setView(VIEW)}
-                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 hover:bg-slate-200">
-                <RotateCcw className="h-3 w-3" />Скинути
-              </button>
-            )}
+            <span className="pointer-events-none inline-flex items-center gap-1"><Hand className="h-3.5 w-3.5" /><span className="hidden sm:inline">Потягніть, щоб обертати на 360° · натисніть кімнату</span><span className="sm:hidden">Потягніть, щоб обертати</span></span>
+            <span className="inline-flex items-center gap-1" onPointerDown={(e) => e.stopPropagation()}>
+              <button onClick={() => turn(90)} aria-label="Повернути ліворуч на 90°" title="Повернути на 90°"
+                className="rounded-full bg-slate-100 p-1 text-slate-600 hover:bg-slate-200"><RotateCcw className="h-3.5 w-3.5" /></button>
+              <button onClick={() => turn(-90)} aria-label="Повернути праворуч на 90°" title="Повернути на 90°"
+                className="rounded-full bg-slate-100 p-1 text-slate-600 hover:bg-slate-200"><RotateCw className="h-3.5 w-3.5" /></button>
+              {rotated && (
+                <button onClick={resetView} className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600 hover:bg-slate-200">Скинути</button>
+              )}
+            </span>
           </div>
         </div>
 
