@@ -33,6 +33,7 @@ class UserOut(BaseModel):
     is_active: bool
     access_until: datetime | None = None   # лише для гостя: до коли діє доступ
     access_minutes_left: int | None = None  # лише для гостя: скільки хвилин лишилося
+    can_arm: bool = False                   # чи може ставити будинок на охорону / знімати з неї
 
 
 # ---------- Будинки ----------
@@ -359,11 +360,13 @@ class GuestCreate(BaseModel):
     last_name: str = Field(min_length=1, max_length=60)
     purpose: str = Field(min_length=1, max_length=100)
     duration_minutes: int = Field(ge=5, le=MAX_GUEST_MINUTES)
+    can_arm: bool = False
     permissions: list[PermissionItem] = []
 
 
 class GuestUpdate(BaseModel):
     purpose: str | None = Field(default=None, min_length=1, max_length=100)
+    can_arm: bool | None = None
     first_name: str | None = Field(default=None, min_length=1, max_length=60)
     last_name: str | None = Field(default=None, min_length=1, max_length=60)
 
@@ -386,4 +389,5 @@ class GuestOut(BaseModel):
     state: str             # фактичний стан: діє / очікує / закінчився / деактивовано
     minutes_left: int      # скільки хвилин лишилося (0, якщо не діє)
     is_active: bool
+    can_arm: bool          # дозвіл ставити/знімати охорону
     permissions: list[PermissionItem]

@@ -232,7 +232,7 @@ export default function HousePlan({ rooms, selected, onSelect, title, embedded =
                                     {r.name}
                                     {info.alarms > 1 && <span className="rounded-full bg-white/25 px-1.5 text-[11px]">×{info.alarms}</span>}
                                     {info.lights && !info.alarm && <Lightbulb className={`h-3.5 w-3.5 ${sel ? "text-amber-200" : "text-amber-500"}`} />}
-                                    {info.temp !== null && <span className={`text-xs font-medium ${info.alarm || sel ? "text-white/80" : "text-slate-500"}`}>{fmtNum(info.temp)}°</span>}
+                                    {info.temp !== null && !info.alarm && <span className={`text-xs font-medium ${sel ? "text-white/80" : "text-slate-500"}`}>{fmtNum(info.temp)}°</span>}
                                   </span>
                                   <span className={`iso-stem w-0.5 ${info.alarm ? "bg-rose-600" : sel ? "bg-brand-600" : "bg-slate-300"}`} />
                                   <span className={`-mb-[3px] h-1.5 w-1.5 rounded-full ${info.alarm ? "bg-rose-600" : sel ? "bg-brand-600" : "bg-slate-400"}`} />

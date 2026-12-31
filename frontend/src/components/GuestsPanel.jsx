@@ -4,7 +4,7 @@ import DurationPicker from "./DurationPicker.jsx";
 import PermissionsEditor from "./PermissionsEditor.jsx";
 import { useToast } from "./Toast.jsx";
 import {
-  Badge, Button, Card, ConfirmModal, EmptyState, ErrorBox, Input, Modal, PageLoader, PasswordInput,
+  Badge, Button, Card, ConfirmModal, EmptyState, ErrorBox, Input, Modal, PageLoader, PasswordInput, Switch,
 } from "./ui.jsx";
 import { initials } from "./Layout.jsx";
 import { api } from "../lib/api.js";
@@ -57,6 +57,15 @@ export default function GuestsPanel() {
     try {
       replace(await api(`${base}/${g.guest_id}/deactivate`, { method: "PATCH" }));
       toast({ type: "success", title: "Доступ деактивовано", text: `${g.first_name} не зможе увійти, доки ви знову не активуєте доступ` });
+    } catch (e) {
+      toast({ type: "error", title: "Помилка", text: e.message });
+    }
+  };
+
+  const toggleArm = async (g, value) => {
+    try {
+      replace(await api(`${base}/${g.guest_id}`, { method: "PUT", body: { can_arm: value } }));
+      toast({ type: "success", title: value ? "Гостю дозволено ставити на охорону" : "Дозвіл на охорону скасовано" });
     } catch (e) {
       toast({ type: "error", title: "Помилка", text: e.message });
     }
@@ -161,6 +170,13 @@ export default function GuestsPanel() {
                     )}
                   </div>
                 </div>
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 px-4 py-3">
+                  <div>
+                    <p className="text-sm font-medium text-slate-900">Ставити будинок на охорону</p>
+                    <p className="text-xs text-slate-500">Гість зможе увімкнути «Охорону» і зняти її (будинок перейде в «Немає вдома»). PIN-код потрібен</p>
+                  </div>
+                  <Switch checked={guest.can_arm} onChange={(v) => toggleArm(guest, v)} label="Ставити на охорону" />
+                </div>
                 <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-400"><KeyRound className="h-3.5 w-3.5" />Код запрошення: <span className="font-mono text-slate-600">{guest.access_code}</span></p>
               </Card>
 
@@ -188,9 +204,10 @@ function AddGuestModal({ open, base, devices, onClose, onSaved }) {
   const [form, setForm] = useState(EMPTY);
   const [minutes, setMinutes] = useState(4320);
   const [allowed, setAllowed] = useState({});
+  const [canArm, setCanArm] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  useEffect(() => { if (open) { setForm(EMPTY); setAllowed({}); setError(""); } }, [open]);
+  useEffect(() => { if (open) { setForm(EMPTY); setAllowed({}); setCanArm(false); setError(""); } }, [open]);
   const set = (f) => (e) => setForm({ ...form, [f]: e.target.value });
   const actuators = devices.filter((d) => d.category !== "датчик");
 
@@ -202,7 +219,7 @@ function AddGuestModal({ open, base, devices, onClose, onSaved }) {
     try {
       const permissions = Object.entries(allowed).filter(([, v]) => v)
         .map(([id]) => ({ device_id: Number(id), can_view: true, can_control: true }));
-      onSaved(await api(base, { method: "POST", body: { ...form, email: form.email.trim(), purpose: form.purpose.trim(), duration_minutes: minutes, permissions } }));
+      onSaved(await api(base, { method: "POST", body: { ...form, email: form.email.trim(), purpose: form.purpose.trim(), duration_minutes: minutes, can_arm: canArm, permissions } }));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -238,6 +255,10 @@ function AddGuestModal({ open, base, devices, onClose, onSaved }) {
             ))}
           </div>
           <p className="mt-1.5 text-xs text-slate-500">Детальніше (лише перегляд, датчики) — після створення, у таблиці прав</p>
+        </div>
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3">
+          <span className="text-sm text-slate-700">Дозволити ставити будинок на охорону й знімати з неї</span>
+          <Switch checked={canArm} onChange={setCanArm} label="Ставити на охорону" />
         </div>
         <ErrorBox message={error} />
       </form>

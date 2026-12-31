@@ -73,6 +73,7 @@ class Guest(Base):
     valid_to: Mapped[datetime] = mapped_column(DateTime)
     status: Mapped[str] = mapped_column(
         enum("активний", "скасований", "завершений", name="guest_status"), default="активний")
+    can_arm: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")  # ставити/знімати охорону
 
     user: Mapped["User"] = relationship()
 

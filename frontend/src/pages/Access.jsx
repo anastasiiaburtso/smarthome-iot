@@ -135,7 +135,7 @@ function FamilyPanel() {
                       <span className="block text-sm font-medium text-slate-900">Змінювати режим будинку</span>
                       <span className="block text-xs text-slate-500">«Вдома», «Немає вдома», «Охорона» (з PIN)</span>
                     </span>
-                    <Switch checked={member.can_change_mode} onChange={(v) => toggleSetting("can_change_mode", v)} label="Змінювати режим" />
+                    <Switch checked={member.can_change_mode} onChange={(v) => toggleSetting("can_change_mode", v)} label="Ставити на охорону" />
                   </label>
                   <label className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
                     <span>
@@ -208,7 +208,7 @@ function AddMemberModal({ open, homeId, onClose, onSaved }) {
         </div>
         <label className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
           <span className="text-sm text-slate-700">Дозволити змінювати режим будинку</span>
-          <Switch checked={form.can_change_mode} onChange={(v) => setForm({ ...form, can_change_mode: v })} label="Змінювати режим" />
+          <Switch checked={form.can_change_mode} onChange={(v) => setForm({ ...form, can_change_mode: v })} label="Ставити на охорону" />
         </label>
         <ErrorBox message={error} />
       </form>

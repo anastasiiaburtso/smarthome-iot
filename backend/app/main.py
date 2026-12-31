@@ -16,11 +16,14 @@ from .services.simulator import run_simulator
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
-    # Проста міграція: стара БД без колонки room.floor отримує її (усі кімнати — 1 поверх)
+    # Проста міграція старої БД: room.floor (усі кімнати — 1 поверх) і guest.can_arm (без дозволу)
     with engine.begin() as conn:
         columns = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(room)")]
         if "floor" not in columns:
             conn.exec_driver_sql("ALTER TABLE room ADD COLUMN floor SMALLINT NOT NULL DEFAULT 1")
+        guest_columns = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(guest)")]
+        if guest_columns and "can_arm" not in guest_columns:
+            conn.exec_driver_sql("ALTER TABLE guest ADD COLUMN can_arm BOOLEAN NOT NULL DEFAULT 0")
     # На хостингу диск очищається після перезапуску: якщо БД порожня — заповнюємо демо-даними
     if os.environ.get("AUTO_SEED") == "1":
         with SessionLocal() as db:

@@ -26,14 +26,15 @@ export async function getWeather(address) {
     if (cached && Date.now() - cached.at < 15 * 60 * 1000) return cached.data;
   } catch { /* ignore */ }
 
-  const geo = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=uk`)
-    .then((r) => r.json());
+  // Без інтернету fetch кидає англомовне «Failed to fetch» — замінюємо зрозумілим повідомленням
+  const load = (url) => fetch(url).then((r) => r.json()).catch(() => { throw new Error("немає з’єднання із сервісом погоди"); });
+  const geo = await load(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=uk`);
   const place = geo.results?.[0];
   if (!place) throw new Error(`Місто «${city}» не знайдено`);
 
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}`
     + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto";
-  const forecast = await fetch(url).then((r) => r.json());
+  const forecast = await load(url);
   const cur = forecast.current;
   const [text, icon] = CODES[cur.weather_code] || ["—", "cloud"];
   const data = {

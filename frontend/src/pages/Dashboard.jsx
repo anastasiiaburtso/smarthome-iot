@@ -152,9 +152,10 @@ export default function Dashboard() {
     controllable.filter((d) => isOn(d) && d.type_name !== "камера" && d.type_name !== "термостат"),
     "вимкнути",
     async () => {
-      if (home.mode === "Вдома") {
+      if (home.mode === "Вдома" && isOwner) { // режим «Немає вдома» вмикає лише власник
         try {
           updateHome(await api(`/api/homes/${home.home_id}/mode`, { method: "PATCH", body: { mode: "Немає вдома" } }));
+          window.dispatchEvent(new Event("devices:changed"));
         } catch (e) { toast({ type: "error", title: "Режим не змінено", text: e.message }); }
       }
     },
@@ -176,7 +177,7 @@ export default function Dashboard() {
     },
     {
       key: "leave", icon: LogOut, title: "Я йду з дому",
-      text: "Вимкнути світло й розетки, режим «Немає вдома»", action: "Запустити",
+      text: isOwner ? "Вимкнути світло й розетки, режим «Немає вдома», замкнути двері" : "Вимкнути світло й розетки", action: "Запустити",
       disabled: user.role === ROLES.GUEST, run: leaveHome,
     },
   ];
@@ -192,7 +193,7 @@ export default function Dashboard() {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">{greeting()}, {vocative(user.first_name)}! 👋</h1>
           <p className="mt-1 text-slate-500">{home.name} · {home.address}</p>
         </div>
-        <ModeSwitch disabled={user.role === ROLES.GUEST} />
+        <ModeSwitch />
       </div>
 
       <ErrorBox message={error} />

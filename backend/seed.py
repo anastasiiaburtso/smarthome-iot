@@ -146,7 +146,7 @@ def main():
     family = make_user("family@demo.ua", "demo12345", "Андрій", "Ткаченко", ROLE_FAMILY)
     db.add(family)
     db.flush()
-    db.add(FamilyMember(user_id=family.user_id, home_id=flat.home_id, relation="чоловік"))
+    db.add(FamilyMember(user_id=family.user_id, home_id=flat.home_id, relation="чоловік", can_change_mode=True))
     for d in (lamp, kitchen_light, night):
         db.add(DevicePermission(user_id=family.user_id, device_id=d.device_id, can_view=True, can_control=True))
     db.add(DevicePermission(user_id=family.user_id, device_id=thermo.device_id, can_view=True, can_control=False))

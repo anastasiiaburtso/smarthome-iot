@@ -28,7 +28,7 @@ def guest_out(db: Session, g: Guest) -> GuestOut:
     return GuestOut(
         guest_id=g.guest_id, user_id=u.user_id, login=u.login, first_name=u.first_name, last_name=u.last_name,
         purpose=g.purpose, access_code=g.access_code, valid_from=g.valid_from, valid_to=g.valid_to,
-        status=g.status, state=guest_state(g), minutes_left=minutes_left(g), is_active=u.is_active,
+        status=g.status, state=guest_state(g), minutes_left=minutes_left(g), is_active=u.is_active, can_arm=g.can_arm,
         permissions=[PermissionItem(device_id=p.device_id, can_view=p.can_view, can_control=p.can_control) for p in perms],
     )
 
@@ -74,7 +74,8 @@ def add_guest(home_id: int, data: GuestCreate, user: User = Depends(get_current_
     db.flush()
     now = datetime.now()
     g = Guest(user_id=guest_user.user_id, home_id=home_id, access_code=secrets.token_hex(4).upper(),
-              purpose=data.purpose, valid_from=now, valid_to=now + timedelta(minutes=data.duration_minutes), status="активний")
+              purpose=data.purpose, valid_from=now, valid_to=now + timedelta(minutes=data.duration_minutes), status="активний",
+              can_arm=data.can_arm)
     db.add(g)
     granted = save_permissions(db, home, guest_user.user_id, data.permissions)
     log_event(db, home_id, "зміна доступу",
@@ -92,6 +93,11 @@ def update_guest(home_id: int, guest_id: int, data: GuestUpdate,
     values = data.model_dump(exclude_unset=True)
     if "purpose" in values:
         g.purpose = values["purpose"]
+    if values.get("can_arm") is not None and values["can_arm"] != g.can_arm:
+        g.can_arm = values["can_arm"]
+        log_event(db, home_id, "зміна доступу",
+                  f"Гостю {g.user.first_name} {g.user.last_name} {'дозволено' if g.can_arm else 'заборонено'} ставити будинок на охорону",
+                  user_id=user.user_id)
     for field in ("first_name", "last_name"):
         if field in values:
             setattr(g.user, field, values[field])

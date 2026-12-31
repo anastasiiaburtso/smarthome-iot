@@ -10,6 +10,9 @@ from ..deps import get_accessible_home, get_current_user, get_owned_home, requir
 from ..models import EventLog, FamilyMember, Guest, Home, Room, Scenario, User
 from ..schemas import HomeCreate, HomeOut, HomeUpdate, ModeChange
 from ..security import verify_password
+from ..services.devices import STATE_LOCKED, apply_action, is_lock, latest_telemetry
+
+MODE_HOME, MODE_AWAY, MODE_ARMED = "Вдома", "Немає вдома", "Охорона"
 from ..services.events import log_event
 
 router = APIRouter(prefix="/api/homes", tags=["Будинки"])
@@ -88,16 +91,30 @@ def change_mode(home_id: int, data: ModeChange, user: User = Depends(get_current
                 db: Session = Depends(get_db)):
     home = get_accessible_home(db, home_id, user)
 
-    # Хто може змінювати режим: власник або член сім'ї з дозволом can_change_mode
-    if user.role == ROLE_FAMILY:
-        member = db.scalar(select(FamilyMember).where(FamilyMember.user_id == user.user_id))
-        if not member.can_change_mode:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Немає права змінювати режим")
-    elif user.role != ROLE_OWNER:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Немає права змінювати режим")
+    # Правила зміни режиму:
+    #  • власник — будь-який режим;
+    #  • член сім'ї (з дозволом can_change_mode) і гість (з дозволом can_arm) — лише ставлять будинок
+    #    на охорону і знімають з неї; зняття з охорони переводить будинок у «Немає вдома».
+    #    У «Вдома» (і з «Вдома» в «Немає вдома») будинок переводить тільки власник.
+    if user.role != ROLE_OWNER:
+        if user.role == ROLE_FAMILY:
+            member = db.scalar(select(FamilyMember).where(FamilyMember.user_id == user.user_id))
+            allowed = bool(member and member.can_change_mode)
+        elif user.role == ROLE_GUEST:
+            guest = db.scalar(select(Guest).where(Guest.user_id == user.user_id))
+            allowed = bool(guest and guest.can_arm)
+        else:
+            allowed = False
+        if not allowed:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Немає права ставити будинок на охорону")
+        arming = data.mode == MODE_ARMED
+        disarming = home.mode == MODE_ARMED and data.mode == MODE_AWAY
+        if not (arming or disarming) and data.mode != home.mode:
+            raise HTTPException(status.HTTP_403_FORBIDDEN,
+                                "Режими «Вдома» і «Немає вдома» змінює лише власник. Ви можете поставити будинок на охорону або зняти з неї")
 
     # Увімкнення або вимкнення охорони підтверджується PIN-кодом власника
-    if "Охорона" in (data.mode, home.mode) and data.mode != home.mode:
+    if MODE_ARMED in (data.mode, home.mode) and data.mode != home.mode:
         if not data.pin or not verify_password(data.pin, home.owner.pin_code_hash):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Невірний PIN-код")
 
@@ -107,5 +124,16 @@ def change_mode(home_id: int, data: ModeChange, user: User = Depends(get_current
         home.mode_changed_at = datetime.now()
         log_event(db, home_id, "команда", f"Режим будинку: «{old_mode}» → «{data.mode}»",
                   user_id=user.user_id)
+        # Коли вдома нікого немає (або увімкнено охорону) — усі замки замикаються автоматично
+        if data.mode in (MODE_AWAY, MODE_ARMED):
+            locked = []
+            for device in home.devices:
+                last = latest_telemetry(db, device.device_id)
+                if is_lock(device.type) and (last is None or (last.is_online and last.state != STATE_LOCKED)):
+                    apply_action(db, device, "замкнути", None)
+                    locked.append(device.name)
+            if locked:
+                log_event(db, home_id, "команда", f"Автоматично замкнено: {', '.join(locked)} (режим «{data.mode}»)",
+                          user_id=user.user_id)
         db.commit()
     return home

@@ -58,7 +58,7 @@ export default function Landing() {
     <div className="min-h-screen bg-surface">
       {/* Навігація */}
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-surface/80 backdrop-blur-lg">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
+        <div className="flex items-center justify-between px-6 py-3 lg:px-10">
           <Logo subtitle={false} />
           <nav className="hidden items-center gap-6 text-sm text-slate-600 md:flex">
             <a href="#demo" className="hover:text-slate-900">Демо</a>
@@ -90,8 +90,8 @@ export default function Landing() {
       <section id="demo" className="relative overflow-hidden">
         <div className="pointer-events-none absolute -top-40 right-0 h-[480px] w-[480px] rounded-full bg-brand-500/15 blur-3xl" />
         <div className="pointer-events-none absolute -left-40 top-40 h-[360px] w-[360px] rounded-full bg-brand-300/20 blur-3xl" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 pb-20 pt-12 lg:grid-cols-[1fr_auto] lg:pt-20">
-          <div>
+        <div className="relative mx-auto grid max-w-6xl items-start gap-12 px-6 pb-20 pt-10 lg:grid-cols-[1fr_auto] lg:pt-14">
+          <div className="lg:pt-10">
             <span className="hidden items-center gap-2 rounded-full border border-brand-200 bg-brand-50 sm:inline-flex px-3 py-1 text-xs font-medium text-brand-700">
               <span className="h-1.5 w-1.5 rounded-full bg-brand-500" /> SmartHome IoT MS · вебзастосунок
             </span>

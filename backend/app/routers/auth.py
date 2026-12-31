@@ -3,10 +3,10 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..constants import ROLE_GUEST, ROLE_OWNER
+from ..constants import ROLE_FAMILY, ROLE_GUEST, ROLE_OWNER
 from ..database import get_db
 from ..deps import get_current_user
-from ..models import Guest, Owner, User
+from ..models import FamilyMember, Guest, Owner, User
 from ..schemas import RegisterIn, TokenOut, UserOut
 from ..security import create_access_token, hash_password, verify_password
 from ..services.guests import STATE_DISABLED, STATE_EXPIRED, STATE_PENDING, guest_state, minutes_left
@@ -60,8 +60,14 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     out = UserOut.model_validate(user)
+    if user.role == ROLE_OWNER:
+        out.can_arm = True
+    elif user.role == ROLE_FAMILY:
+        member = db.scalar(select(FamilyMember).where(FamilyMember.user_id == user.user_id))
+        out.can_arm = bool(member and member.can_change_mode)
     if user.role == ROLE_GUEST:
         guest = db.scalar(select(Guest).where(Guest.user_id == user.user_id))
         out.access_until = guest.valid_to if guest else None
         out.access_minutes_left = minutes_left(guest) if guest else 0
+        out.can_arm = bool(guest and guest.can_arm)
     return out
